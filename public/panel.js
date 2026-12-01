@@ -19,12 +19,21 @@ export function echapperHtml(texte) {
     .replace(/'/g, '&#39;');
 }
 
-export function jaugeHtml(titre, score, sousScores, vetoSanitaire) {
+// Motifs du veto sanitaire (diagnostic_sanitaire.motifs) : quel paramètre,
+// quelle valeur, quelle limite. Absent des fiches générées avant cet ajout.
+export function motifsVetoHtml(diagnostic) {
+  const motifs = diagnostic && diagnostic.motifs;
+  if (!motifs || motifs.length === 0) return '';
+  const items = motifs.map((m) => `<li>${echapperHtml(m.message)}</li>`).join('');
+  return `<ul class="veto-motifs">${items}</ul><p class="veto-source">Seules les consignes de l'ARS et de la préfecture font foi.</p>`;
+}
+
+export function jaugeHtml(titre, score, sousScores, vetoSanitaire, diagnostic) {
   if (score == null) {
     return `<div class="jauge"><h3>${titre}</h3><p class="jauge-indispo">Données insuffisantes</p></div>`;
   }
   const c = classeFromScore(score);
-  const alerte = vetoSanitaire ? '<p class="jauge-veto">⚠ Alerte sanitaire</p>' : '';
+  const alerte = vetoSanitaire ? `<p class="jauge-veto">⚠ Alerte sanitaire</p>${motifsVetoHtml(diagnostic)}` : '';
   const lignes = Object.entries(sousScores || {})
     .map(([cle, valeur]) => `<div class="sous-score-row"><span>${LABELS_SOUS_SCORES[cle] || cle}</span><span>${valeur == null ? '—' : valeur}</span></div>`)
     .join('');
@@ -103,7 +112,7 @@ function rendreFiche(nom, codeInsee, fiche) {
     <h2>${echapperHtml(nom)}</h2>
     <p class="panel-code">${codeInsee}</p>
     ${alertesLocaliseesHtml(fiche.alertes_localisees)}
-    ${jaugeHtml('🥤 Boisson & Santé', fiche.scores.boisson.score, fiche.scores.boisson.sous_scores, fiche.scores.boisson.veto_sanitaire)}
+    ${jaugeHtml('🥤 Boisson & Santé', fiche.scores.boisson.score, fiche.scores.boisson.sous_scores, fiche.scores.boisson.veto_sanitaire, fiche.diagnostic_sanitaire)}
     ${jaugeHtml('🧴 Cosmétique & Lavage', fiche.scores.cosmetique.score, fiche.scores.cosmetique.sous_scores, false)}
     ${recommandationsHtml(fiche.recommandations)}
   `;
