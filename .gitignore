@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 data/raw/
+
+# Données générées par le pipeline (publiées par le workflow, jamais committées)
+public/data/

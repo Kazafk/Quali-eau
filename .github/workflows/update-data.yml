@@ -1,46 +1,42 @@
-# Workflow d'actualisation hebdomadaire des données Quali'eau (§5.4)
+# Génération des données + déploiement GitHub Pages — workflow UNIQUE.
 #
-# Cadence : chaque lundi à 6h UTC, alignée sur la publication des exports
-# DIS SISE-EAUX sur data.gouv.fr (mise à jour hebdomadaire le lundi).
-# Déclenchable manuellement via workflow_dispatch pour un rafraîchissement
-# hors-cycle ou pour le premier déploiement.
+# Les données (public/data/) ne sont plus committées : elles sont générées
+# ici puis publiées directement. Il n'existe donc qu'un seul chemin de
+# déploiement, qui embarque toujours des données fraîches (l'ancien
+# deploy.yml republiait l'instantané committé à chaque push sur public/).
 #
-# Étapes :
-#   1. Téléchargement des ZIPs DIS data.gouv (~900 Mo, 4 années glissantes)
-#   2. Calcul des scores, génération des fiches JSON (§3 + §4)
-#   3. Déploiement du dossier public/ sur la branche gh-pages
-#
-# Contraintes GitHub Actions :
-#   - Durée max d'un job : 6h — largement suffisant (parsing ~900 Mo + scoring
-#     ~35 000 communes ≈ quelques dizaines de minutes)
-#   - Les ZIPs ne sont pas mis en cache (éviter de servir des données périmées ;
-#     le téléchargement est rapide grâce au skip intégré dans download_data.py
-#     quand la taille locale = taille distante)
+# Déclencheurs :
+#   - cron hebdomadaire, lundi 6h UTC (publication des exports DIS data.gouv)
+#   - push sur master touchant le site, le pipeline ou ce workflow
+#   - manuel (workflow_dispatch)
 
-name: Update water data
+name: Update data & deploy
 
 on:
   schedule:
-    - cron: "0 6 * * 1"  # lundi 6h UTC
+    - cron: "0 6 * * 1"
+  push:
+    branches:
+      - master
+    paths:
+      - "public/**"
+      - "pipeline/**"
+      - ".github/workflows/update-data.yml"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
+  actions: write  # uniquement pour l'étape « keepalive » ci-dessous
 
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  update:
+  build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pages: write
-      id-token: write
-
     steps:
       - uses: actions/checkout@v4
 
@@ -51,11 +47,27 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r pipeline/requirements.txt
 
+      - name: Run tests
+        run: pytest -q
+
+      # Les ZIPs des années passées ne changent quasiment plus : on les garde
+      # en cache. download_data.py compare la taille locale à la taille
+      # distante et retélécharge tout ZIP republié, donc pas de donnée périmée.
+      - name: Restore raw ZIP cache
+        uses: actions/cache@v4
+        with:
+          path: data/raw/*.zip
+          key: dis-zips-${{ github.run_id }}
+          restore-keys: dis-zips-
+
       - name: Download DIS data from data.gouv.fr
         run: python -m pipeline.download_data
 
       - name: Compute scores and generate static JSON
         run: python -m pipeline.compute_scores
+
+      - name: Sanity-check generated data before publishing
+        run: python -m pipeline.check_output public/data
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -65,19 +77,22 @@ jobs:
         with:
           path: "./public"
 
+      # GitHub désactive les workflows planifiés d'un dépôt public après
+      # 60 jours sans activité. Réactiver le workflow via l'API à chaque
+      # exécution planifiée remet ce compteur à zéro.
+      - name: Keep the scheduled workflow enabled
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update-data.yml/enable"
+
   deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: update
-    permissions:
-      pages: write
-      id-token: write
+    needs: build
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-
-
