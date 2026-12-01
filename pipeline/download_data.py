@@ -1,6 +1,7 @@
 """Télécharge et extrait les ZIPs annuels du contrôle sanitaire eau potable
 (SISE-EAUX / data.gouv.fr) — §2.1. Adapté de Pesticides Water Map."""
 import os, sys, zipfile
+from datetime import date, timedelta
 import requests
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -19,6 +20,31 @@ ZIPS = [
     {"year": 2023, "filename": "dis-2023.zip",
      "url": "https://www.data.gouv.fr/api/1/datasets/r/c89dec4a-d985-447c-a102-75ba814c398e"},
 ]
+
+
+# Borne haute de la fenêtre de calcul (§2.5.1, cf. FENETRE_MAX_JOURS dans
+# compute_scores.py) : un ZIP d'une année entièrement antérieure ne peut
+# alimenter aucun score, inutile de le télécharger.
+FENETRE_MAX_JOURS = 730
+
+
+def annees_utiles(aujourdhui: date) -> set[int]:
+    """Années civiles recouvrant la fenêtre [aujourdhui - 730 j, aujourdhui]."""
+    debut = aujourdhui - timedelta(days=FENETRE_MAX_JOURS)
+    return set(range(debut.year, aujourdhui.year + 1))
+
+
+def zips_a_telecharger(aujourdhui: date) -> list[dict]:
+    """Filtre ZIPS sur les années utiles et signale l'absence de l'année en
+    cours (l'identifiant de ressource data.gouv de chaque nouvelle année doit
+    être ajouté à la main dans ZIPS — sans cela les données cessent
+    silencieusement de se mettre à jour au 1er janvier)."""
+    utiles = annees_utiles(aujourdhui)
+    connues = {z["year"] for z in ZIPS}
+    for annee in sorted(utiles - connues):
+        print(f"::warning::Aucune ressource data.gouv déclarée pour {annee} dans "
+              f"pipeline/download_data.py (ZIPS) — données de {annee} absentes du calcul.", flush=True)
+    return [z for z in ZIPS if z["year"] in utiles]
 
 
 def _remote_size(url):
@@ -56,9 +82,9 @@ def _extract(zip_path, year):
     return dest_dir
 
 
-def download_all(force=False):
+def download_all(force=False, aujourdhui: date | None = None):
     os.makedirs(RAW_DIR, exist_ok=True)
-    for entry in ZIPS:
+    for entry in zips_a_telecharger(aujourdhui or date.today()):
         zip_path = os.path.join(RAW_DIR, entry["filename"])
         extract_dir = os.path.join(RAW_DIR, str(entry["year"]))
 
