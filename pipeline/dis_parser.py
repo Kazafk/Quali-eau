@@ -134,7 +134,8 @@ def iter_mesures(result_path: str, prelevements: dict[str, "PrelevementInfo"]):
                 valeur, sous_lq = parse_valeur_rqana(rqana)
             except ValueError:
                 continue
-            mesure = Mesure(valeur=valeur, sous_lq=sous_lq, date_prelevement=info.date_prelevement)
+            mesure = Mesure(valeur=valeur, sous_lq=sous_lq, date_prelevement=info.date_prelevement,
+                            code_reseau=info.code_reseau or None)
             yield info.code_insee, code_parametre, mesure
 
 
