@@ -111,6 +111,15 @@ CODES_CONSOMMES = set(PESTICIDE_CODES) | set(METABOLITES_NON_PERTINENTS) | set(M
 CODE_PLOMB = "1382"
 SEUIL_DEPASSEMENTS_PLOMB_VETO = 2
 
+# Codes SANDRE équivalents, ramenés au code historique utilisé par le moteur.
+# Depuis les exports 2026, le titre hydrotimétrique (TH) est rapporté sous
+# 7972 et non plus 1345 (7 lignes en 2026 contre ~74 000 par an avant, vérifié
+# sur les fichiers DIS). Sans cet alias, la dureté disparaît des fiches à
+# mesure que les mesures 2025 sortent de la fenêtre.
+ALIAS_CODES_PARAMETRE = {
+    "7972": "1345",  # Titre hydrotimétrique (TH), °f
+}
+
 FENETRE_MAX_JOURS = 730  # borne haute de selectionner_fenetre_jours (§2.5.1) — une mesure
                           # plus ancienne ne peut jamais entrer dans un calcul de score.
 
@@ -483,6 +492,7 @@ def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: s
 
     mesures_par_commune: dict = {}
     for code_insee, code_parametre, mesure in iter_mesures_multi(result_paths, prelevements):
+        code_parametre = ALIAS_CODES_PARAMETRE.get(code_parametre, code_parametre)
         if code_parametre not in CODES_CONSOMMES:
             continue
         if not 0 <= (date_reference - mesure.date_prelevement).days <= FENETRE_MAX_JOURS:

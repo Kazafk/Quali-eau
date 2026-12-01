@@ -74,10 +74,6 @@ jobs:
       - name: Download DIS data from data.gouv.fr
         run: python -m pipeline.download_data
 
-      - name: DEBUG TH (temporaire)
-        if: github.event_name == 'pull_request'
-        run: python scripts/debug_th.py
-
       - name: Compute scores and generate static JSON
         run: python -m pipeline.compute_scores
 
