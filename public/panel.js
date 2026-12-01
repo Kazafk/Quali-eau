@@ -102,20 +102,55 @@ function ouvrirPanneau() {
   document.getElementById('panel').hidden = false;
 }
 
-function rendreFiche(nom, codeInsee, fiche) {
+// Données à afficher pour un réseau : le réseau principal est porté par la
+// racine de la fiche, les autres par leur entrée dans fiche.reseaux.
+export function donneesReseau(fiche, codeReseau) {
+  const reseau = (fiche.reseaux || []).find((r) => r.code_reseau === codeReseau);
+  return !reseau || reseau.principal ? fiche : reseau;
+}
+
+export function libelleReseau(reseau) {
+  const nom = reseau.nom_reseau || `Réseau ${reseau.code_reseau}`;
+  const quartiers = reseau.quartiers && reseau.quartiers.length ? ` — ${reseau.quartiers.join(', ')}` : '';
+  return `${nom}${quartiers}${reseau.principal ? ' (principal)' : ''}`;
+}
+
+// Sélecteur affiché seulement si la commune est desservie par plusieurs réseaux.
+export function selecteurReseauxHtml(fiche, codeSelectionne) {
+  const reseaux = fiche.reseaux || [];
+  if (reseaux.length < 2) return '';
+  const options = reseaux.map((r) =>
+    `<option value="${echapperHtml(r.code_reseau)}"${r.code_reseau === codeSelectionne ? ' selected' : ''}>${echapperHtml(libelleReseau(r))}</option>`
+  ).join('');
+  return `
+    <div class="reseaux">
+      <label for="select-reseau">Cette commune est desservie par ${reseaux.length} réseaux de distribution :</label>
+      <select id="select-reseau">${options}</select>
+      <p class="reseaux-note">La carte affiche le score du réseau principal (le plus contrôlé). Votre facture d'eau ou votre mairie indique le réseau de votre adresse.</p>
+    </div>`;
+}
+
+function rendreFiche(nom, codeInsee, fiche, codeReseau) {
   const contenu = document.getElementById('panel-content');
+  const entete = `<h2>${echapperHtml(nom)}</h2><p class="panel-code">${echapperHtml(codeInsee)}</p>`;
   if (fiche.statut_donnees === 'indisponible') {
-    contenu.innerHTML = `<h2>${echapperHtml(nom)}</h2><p class="panel-code">${codeInsee}</p><p class="panel-indispo">Aucune donnée disponible pour cette commune.</p>`;
+    contenu.innerHTML = `${entete}<p class="panel-indispo">Aucune donnée disponible pour cette commune.</p>`;
     return;
   }
-  contenu.innerHTML = `
-    <h2>${echapperHtml(nom)}</h2>
-    <p class="panel-code">${codeInsee}</p>
-    ${alertesLocaliseesHtml(fiche.alertes_localisees)}
-    ${jaugeHtml('🥤 Boisson & Santé', fiche.scores.boisson.score, fiche.scores.boisson.sous_scores, fiche.scores.boisson.veto_sanitaire, fiche.diagnostic_sanitaire)}
-    ${jaugeHtml('🧴 Cosmétique & Lavage', fiche.scores.cosmetique.score, fiche.scores.cosmetique.sous_scores, false)}
-    ${recommandationsHtml(fiche.recommandations)}
-  `;
+  const selection = codeReseau || fiche.reseau_principal;
+  const donnees = donneesReseau(fiche, selection);
+  const corps = donnees.statut_donnees === 'indisponible' || !donnees.scores
+    ? '<p class="panel-indispo">Aucune donnée disponible pour ce réseau.</p>'
+    : `
+    ${alertesLocaliseesHtml(donnees.alertes_localisees)}
+    ${jaugeHtml('🥤 Boisson & Santé', donnees.scores.boisson.score, donnees.scores.boisson.sous_scores, donnees.scores.boisson.veto_sanitaire, donnees.diagnostic_sanitaire)}
+    ${jaugeHtml('🧴 Cosmétique & Lavage', donnees.scores.cosmetique.score, donnees.scores.cosmetique.sous_scores, false)}
+    ${recommandationsHtml(donnees.recommandations)}`;
+  contenu.innerHTML = `${entete}${selecteurReseauxHtml(fiche, selection)}${corps}`;
+  const select = document.getElementById('select-reseau');
+  if (select) {
+    select.addEventListener('change', () => rendreFiche(nom, codeInsee, fiche, select.value));
+  }
 }
 
 function afficherErreurPanneau(nom) {

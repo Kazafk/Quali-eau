@@ -81,6 +81,10 @@ main { position: relative; flex: 1; display: flex; }
 .jauge h3 { margin: 0 0 4px; font-size: 0.95rem; }
 .jauge-score { font-size: 1.3rem; font-weight: 700; }
 .jauge-veto { color: #c0392b; font-weight: 600; margin: 4px 0; }
+.reseaux { margin: 8px 0 12px; font-size: 0.85rem; }
+.reseaux label { display: block; margin-bottom: 4px; }
+.reseaux select { width: 100%; padding: 6px; font-size: 0.9rem; }
+.reseaux-note { margin: 4px 0 0; font-size: 0.75rem; color: #555; }
 .veto-motifs { margin: 4px 0; padding-left: 18px; font-size: 0.85rem; color: #c0392b; }
 .veto-source { margin: 2px 0 6px; font-size: 0.75rem; color: #555; }
 .alerte-localisee { border-left: 4px solid #f2994a; background: #fff6ec; padding: 8px 12px; margin: 10px 0; font-size: 0.85rem; }

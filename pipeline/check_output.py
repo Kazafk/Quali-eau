@@ -55,7 +55,8 @@ def resume(output_dir: str) -> str:
     communes_dir = os.path.join(output_dir, "communes")
     classes = {"boisson": Counter(), "cosmetique": Counter()}
     recos, motifs = Counter(), Counter()
-    n = vetos = localisees = 0
+    n = vetos = localisees = ecart_reseaux = 0
+    nb_reseaux = Counter()
     temoins = {}
     for nom in os.listdir(communes_dir):
         with open(os.path.join(communes_dir, nom), encoding="utf-8") as f:
@@ -66,6 +67,12 @@ def resume(output_dir: str) -> str:
         n += 1
         for usage in classes:
             classes[usage][_classe(scores[usage]["score"])] += 1
+        nb_reseaux[min(len(fiche.get("reseaux", [])), 5)] += 1
+        ecart_reseaux += any(
+            r.get("scores") and abs(r["scores"]["boisson"]["score"] - scores["boisson"]["score"]) >= 20
+            for r in fiche.get("reseaux", []) if not r.get("principal") and r.get("scores")
+            and r["scores"]["boisson"]["score"] is not None and scores["boisson"]["score"] is not None
+        )
         vetos += bool(scores["boisson"]["veto_sanitaire"])
         localisees += bool(fiche.get("alertes_localisees"))
         for m in (fiche.get("diagnostic_sanitaire") or {}).get("motifs", []):
@@ -83,6 +90,9 @@ def resume(output_dir: str) -> str:
         lignes.append(f"Classes {usage} : " + "  ".join(
             f"{c} {100 * compteur[c] / n:.1f}%" for c in "ABCDE-" if compteur[c]))
     lignes.append(f"Vetos sanitaires : {vetos} ({100 * vetos / n:.1f}%)  |  alertes localisées : {localisees}")
+    lignes.append("Réseaux par commune : " + "  ".join(
+        f"{k}{'+' if k == 5 else ''}: {nb_reseaux[k]}" for k in sorted(nb_reseaux))
+        + f"  |  communes dont un réseau secondaire s'écarte de >= 20 points (boisson) : {ecart_reseaux}")
     lignes.append("Motifs de veto : " + ", ".join(f"{k} {v}" for k, v in motifs.most_common()))
     lignes.append("Recommandations : " + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in recos.most_common()))
     for code, nom in COMMUNES_TEMOINS.items():

@@ -54,6 +54,12 @@ Les deux scores sont exprimés sur une échelle de **0 à 100** avec attribution
 
 ---
 
+### 🚰 Un score par réseau de distribution
+
+Chaque réseau (UDI) est noté à partir de tous les prélèvements qui lui sont rattachés. Une commune reçoit les réseaux que lui attribue le référentiel `DIS_COM_UDI` : la carte affiche le **réseau principal** (le plus de prélèvements sur 12 mois), la fiche expose tous les réseaux (`reseaux[]`) et le panneau propose un sélecteur.
+
+---
+
 ### 🥤 Usage 1 : Boisson & Santé
 
 #### Formule globale :

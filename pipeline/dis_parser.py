@@ -4,7 +4,7 @@ Hub'eau (qui diffèrent). Aucune fonction ici ne connaît le moteur de scoring :
 ce module ne fait que produire des pipeline.models.Mesure / ConclusionBacterio.
 """
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from pipeline.models import Mesure
@@ -48,6 +48,10 @@ class PrelevementInfo:
     date_prelevement: date
     conforme_bacterio: bool | None
     conforme_chimique: bool | None
+    # Tous les réseaux auxquels le prélèvement est rattaché : DIS_PLV porte une
+    # ligne par (prélèvement, réseau) et un prélèvement sur six environ en
+    # dessert plusieurs. `code_reseau` reste le premier rencontré.
+    codes_reseaux: list[str] = field(default_factory=list)
 
 
 def _parse_conformite(valeur: str) -> bool | None:
@@ -75,12 +79,21 @@ def load_prelevements(plv_path: str) -> dict[str, PrelevementInfo]:
                 date_prelevement = date.fromisoformat(date_str[:10])
             except ValueError:
                 continue
+            code_reseau = row.get("cdreseau", "").strip()
+            existant = index.get(ref)
+            if existant is not None:
+                # Ligne supplémentaire du même prélèvement (autre réseau, ou
+                # autre réseau amont du même réseau) : on complète la liste.
+                if code_reseau and code_reseau not in existant.codes_reseaux:
+                    existant.codes_reseaux.append(code_reseau)
+                continue
             index[ref] = PrelevementInfo(
                 code_insee=normaliser_code_insee(insee),
-                code_reseau=row.get("cdreseau", "").strip(),
+                code_reseau=code_reseau,
                 date_prelevement=date_prelevement,
                 conforme_bacterio=_parse_conformite(row.get("plvconformitebacterio", "")),
                 conforme_chimique=_parse_conformite(row.get("plvconformitechimique", "")),
+                codes_reseaux=[code_reseau] if code_reseau else [],
             )
     return index
 
@@ -89,6 +102,7 @@ def load_prelevements(plv_path: str) -> dict[str, PrelevementInfo]:
 class ReseauRef:
     code_reseau: str
     nom_reseau: str
+    quartier: str = ""  # partie de la commune desservie ("-" ou vide si toute la commune)
 
 
 def load_udi_reseaux(udi_path: str) -> dict[str, list["ReseauRef"]]:
@@ -104,14 +118,25 @@ def load_udi_reseaux(udi_path: str) -> dict[str, list["ReseauRef"]]:
             nom_reseau = row.get("nomreseau", "").strip()
             if not insee or not code_reseau:
                 continue
-            index.setdefault(insee, []).append(ReseauRef(code_reseau=code_reseau, nom_reseau=nom_reseau))
+            quartier = row.get("quartier", "").strip()
+            index.setdefault(insee, []).append(
+                ReseauRef(code_reseau=code_reseau, nom_reseau=nom_reseau, quartier="" if quartier == "-" else quartier)
+            )
     return index
 
 
 def iter_mesures(result_path: str, prelevements: dict[str, "PrelevementInfo"]):
+    """Comme `iter_mesures_avec_prelevement`, mais yield (code_insee,
+    code_parametre, Mesure) — forme historique, rattachée à la commune du
+    point de prélèvement."""
+    for info, code_parametre, mesure in iter_mesures_avec_prelevement(result_path, prelevements):
+        yield info.code_insee, code_parametre, mesure
+
+
+def iter_mesures_avec_prelevement(result_path: str, prelevements: dict[str, "PrelevementInfo"]):
     """Parse DIS_RESULT_*.txt (§2.1) en flux (générateur, pas de chargement
     intégral en mémoire — ces fichiers pèsent plusieurs centaines de Mo).
-    Jointure via referenceprel. Yield (code_insee, code_parametre, Mesure).
+    Jointure via referenceprel. Yield (PrelevementInfo, code_parametre, Mesure).
 
     Ignore (§2.1) : lignes sans referenceprel connu dans `prelevements`,
     lignes sans cdparametre (lignes de conclusion/résiduelles), lignes
@@ -136,7 +161,7 @@ def iter_mesures(result_path: str, prelevements: dict[str, "PrelevementInfo"]):
                 continue
             mesure = Mesure(valeur=valeur, sous_lq=sous_lq, date_prelevement=info.date_prelevement,
                             code_reseau=info.code_reseau or None)
-            yield info.code_insee, code_parametre, mesure
+            yield info, code_parametre, mesure
 
 
 def charger_prelevements_multi(plv_paths: list[str]) -> dict[str, "PrelevementInfo"]:
@@ -146,6 +171,12 @@ def charger_prelevements_multi(plv_paths: list[str]) -> dict[str, "PrelevementIn
     for chemin in plv_paths:
         index.update(load_prelevements(chemin))
     return index
+
+
+def iter_mesures_avec_prelevement_multi(result_paths: list[str], prelevements: dict):
+    """Chaîne `iter_mesures_avec_prelevement` sur plusieurs fichiers annuels."""
+    for chemin in result_paths:
+        yield from iter_mesures_avec_prelevement(chemin, prelevements)
 
 
 def iter_mesures_multi(result_paths: list[str], prelevements: dict):
