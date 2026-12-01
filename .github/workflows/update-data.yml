@@ -9,6 +9,9 @@
 #   - cron hebdomadaire, lundi 6h UTC (publication des exports DIS data.gouv)
 #   - push sur master touchant le site, le pipeline ou ce workflow
 #   - manuel (workflow_dispatch)
+#   - pull request : génération SEULE, sans publication. Le journal de l'étape
+#     « Sanity-check » affiche la synthèse des scores sur données réelles, pour
+#     juger un changement de méthode avant de le fusionner.
 
 name: Update data & deploy
 
@@ -22,6 +25,12 @@ on:
       - "public/**"
       - "pipeline/**"
       - ".github/workflows/update-data.yml"
+  pull_request:
+    paths:
+      - "public/**"
+      - "pipeline/**"
+      - "tests/**"
+      - ".github/workflows/update-data.yml"
   workflow_dispatch:
 
 permissions:
@@ -30,9 +39,11 @@ permissions:
   id-token: write
   actions: write  # uniquement pour l'étape « keepalive » ci-dessous
 
+# Les déploiements se suivent sans s'annuler ; les builds de PR ont leur
+# propre file (une par PR) et n'attendent pas un déploiement en cours.
 concurrency:
-  group: "pages"
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -70,9 +81,11 @@ jobs:
         run: python -m pipeline.check_output public/data
 
       - name: Setup Pages
+        if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: "./public"
@@ -87,6 +100,7 @@ jobs:
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update-data.yml/enable"
 
   deploy:
+    if: github.event_name != 'pull_request'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

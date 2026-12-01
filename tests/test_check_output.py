@@ -36,3 +36,24 @@ def test_fiches_manquantes_sur_disque(tmp_path):
 
 def test_sortie_absente(tmp_path):
     assert verifier(str(tmp_path)) != []
+
+
+def test_resume_synthetise_classes_vetos_et_recommandations(tmp_path):
+    from pipeline.check_output import resume
+    (tmp_path / "communes").mkdir()
+    fiches = {
+        "75056": {"scores": {"boisson": {"score": 92, "veto_sanitaire": False}, "cosmetique": {"score": 71}},
+                  "alertes_localisees": [{"parametre": "Plomb"}], "recommandations": [{"type": "adoucisseur"}]},
+        "00001": {"scores": {"boisson": {"score": 15, "veto_sanitaire": True}, "cosmetique": {"score": 55}},
+                  "diagnostic_sanitaire": {"motifs": [{"parametre": "Nitrates"}]}, "recommandations": []},
+        "00002": {"scores": None},
+    }
+    for code, fiche in fiches.items():
+        (tmp_path / "communes" / f"{code}.json").write_text(json.dumps(fiche))
+    texte = resume(str(tmp_path))
+    assert "Communes scorées : 2" in texte
+    assert "A 50.0%" in texte and "E 50.0%" in texte
+    assert "Vetos sanitaires : 1 (50.0%)  |  alertes localisées : 1" in texte
+    assert "Nitrates 1" in texte
+    assert "adoucisseur 50.0%" in texte
+    assert "Paris" in texte and "boisson 92" in texte
