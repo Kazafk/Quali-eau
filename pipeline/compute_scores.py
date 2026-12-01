@@ -68,11 +68,22 @@ from pipeline.scoring import (
 )
 from pipeline.recommendations import generate_recommendations
 
-# §2.4 — 17 codes pesticides validés
+# §2.4 — pesticides et métabolites PERTINENTS : limite de qualité
+# réglementaire de 0,1 µg/L par molécule (dépassement = non-conformité).
 PESTICIDE_CODES = [
     "1107", "1108", "1113", "1129", "1177", "1208", "1209", "1473",
-    "1506", "1667", "1877", "1907", "2974", "6894", "6895", "7717", "8865",
+    "1506", "1667", "1877", "1907", "2974", "6894", "6895", "7717",
 ]
+
+# Métabolites classés NON PERTINENTS par l'Anses : pas de limite de qualité,
+# mais une valeur indicative de 0,9 µg/L (arrêté du 11 janvier 2007 modifié).
+# Les traiter au seuil de 0,1 µg/L déclenchait un veto sanitaire là où l'ARS
+# conclut à la conformité (cas de Paris : R471811 entre 0,2 et 0,9 µg/L,
+# prélèvements tous « C »). code SANDRE -> valeur indicative en µg/L.
+METABOLITES_NON_PERTINENTS = {
+    "8865": 0.9,  # Chlorothalonil R471811 — non pertinent (avis Anses du 29/04/2024)
+}
+LIMITE_QUALITE_PESTICIDE = 0.1  # µg/L par molécule pertinente
 
 # §2.3 / §3.1.1 v1.5 — LQ seule, pas de RQ documentée pour ces métaux toxiques
 METAUX_LQ = {
@@ -86,7 +97,7 @@ METAUX_LQ = {
 # l'accumulation évite de charger ~200 codes jamais utilisés en mémoire
 # pour chaque commune (limitation mémoire notée lors de la revue finale
 # du plan précédent).
-CODES_CONSOMMES = set(PESTICIDE_CODES) | set(METAUX_LQ) | {
+CODES_CONSOMMES = set(PESTICIDE_CODES) | set(METABOLITES_NON_PERTINENTS) | set(METAUX_LQ) | {
     "6276", "8847", "1340", "1339", "1337", "1338", "1398", "1295",
     "1345", "1399", "1302", "1392", "1393", "1394",
 }
@@ -174,8 +185,21 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         if dispo:
             molecule_dispo = True
             pesticide_molecule_max = v if pesticide_molecule_max is None else max(pesticide_molecule_max, v)
-    if pesticide_total_dispo or molecule_dispo:
-        p_pest = score_pesticides(pesticide_total or 0.0, pesticide_molecule_max or 0.0)
+    # Métabolites non pertinents : ramenés à l'échelle de la limite de qualité
+    # (valeur / valeur indicative × 0,1) pour ne dégrader la note qu'à
+    # l'approche de LEUR seuil. Ils pèsent sur P_pest mais jamais sur le veto
+    # sanitaire ni sur les recommandations : dépasser une valeur indicative
+    # n'est pas une non-conformité sanitaire.
+    molecule_max_note = pesticide_molecule_max
+    non_pertinent_dispo = False
+    for code, valeur_indicative in METABOLITES_NON_PERTINENTS.items():
+        v, dispo = _valeur_disponible(mesures_par_parametre, code, fenetre, date_reference)
+        if dispo:
+            non_pertinent_dispo = True
+            equivalent = v / valeur_indicative * LIMITE_QUALITE_PESTICIDE
+            molecule_max_note = equivalent if molecule_max_note is None else max(molecule_max_note, equivalent)
+    if pesticide_total_dispo or molecule_dispo or non_pertinent_dispo:
+        p_pest = score_pesticides(pesticide_total or 0.0, molecule_max_note or 0.0)
     else:
         p_pest = None
 

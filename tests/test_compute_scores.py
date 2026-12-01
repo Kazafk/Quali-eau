@@ -359,3 +359,37 @@ def test_fiche_commune_tout_sous_lq_obtient_le_score_maximal():
     fiche = calculer_fiche_commune("99999", mesures, [], date_reference)
     assert fiche["scores"]["boisson"]["score"] == 100
     assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
+
+
+def _fiche_avec_pesticide(code, valeur):
+    date_reference = date(2026, 8, 1)
+    mesures = {
+        code: [_mesure(valeur, 30, date_reference) for _ in range(5)],
+        "6276": [_mesure(0.08, 30, date_reference) for _ in range(5)],
+    }
+    return calculer_fiche_commune("99999", mesures, [], date_reference)
+
+
+def test_metabolite_non_pertinent_sous_valeur_indicative_ne_declenche_pas_de_veto():
+    # Cas réel Paris : chlorothalonil R471811 (8865) ~0,45 µg/L, sous la valeur
+    # indicative de 0,9 µg/L, prélèvements conformes pour l'ARS. Sortait à 11/100
+    # avec veto quand ce métabolite était jugé au seuil de 0,1 µg/L.
+    fiche = _fiche_avec_pesticide("8865", 0.45)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] >= 90
+    assert not any(r["type"] == "filtration_chimique" and r.get("estimation_cout", {}).get("niveau_severite") == "extreme"
+                   for r in fiche["recommandations"])
+
+
+def test_metabolite_non_pertinent_au_dessus_de_la_valeur_indicative_degrade_sans_veto():
+    fiche = _fiche_avec_pesticide("8865", 1.8)  # 2x la valeur indicative
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 25
+
+
+def test_molecule_pertinente_au_meme_niveau_declenche_toujours_le_veto():
+    # Garde-fou : la règle des 0,1 µg/L reste intacte pour une molécule pertinente
+    # (7717 = chlorothalonil R417888, classé pertinent).
+    fiche = _fiche_avec_pesticide("7717", 0.45)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is True
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 11
