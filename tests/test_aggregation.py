@@ -58,3 +58,20 @@ def test_somme_reglementaire_total_sous_lq_retombe_sur_composantes():
 
 def test_somme_reglementaire_aucune_donnee():
     assert valeur_somme_reglementaire(None, []) is None
+
+
+def test_moyenne_ponderee_mesure_sous_lq_compte_pour_zero():
+    # "<0,05" : rien de quantifié -> non pénalisant (§2.5.3), ne doit pas valoir 0.05.
+    date_ref = date(2026, 6, 15)
+    mesures = [Mesure(valeur=0.05, sous_lq=True, date_prelevement=date(2026, 6, 15))]
+    assert moyenne_ponderee(mesures, date_ref) == 0.0
+
+
+def test_moyenne_ponderee_melange_sous_lq_et_quantifie():
+    # Même date -> poids égaux : (0 + 0.20) / 2 = 0.10, pas (0.05 + 0.20) / 2.
+    date_ref = date(2026, 6, 15)
+    mesures = [
+        Mesure(valeur=0.05, sous_lq=True, date_prelevement=date(2026, 6, 15)),
+        Mesure(valeur=0.20, sous_lq=False, date_prelevement=date(2026, 6, 15)),
+    ]
+    assert abs(moyenne_ponderee(mesures, date_ref) - 0.10) < 1e-9

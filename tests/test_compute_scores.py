@@ -346,3 +346,16 @@ def test_construire_carte_scores_commune_complete_avec_sous_score_absent():
     assert carte == {
         "12345": {"score_boisson": 72, "score_cosmetique": None, "statut_donnees": "complet"},
     }
+
+
+def test_fiche_commune_tout_sous_lq_obtient_le_score_maximal():
+    # Régression : une eau où tous les paramètres sont sous la LQ ne doit
+    # perdre aucun point (elle sortait à 91 quand "<LQ" était compté à la LQ).
+    date_reference = date(2026, 8, 1)
+    mesures = {
+        code: [_mesure(lq, 30, date_reference, sous_lq=True) for _ in range(5)]
+        for code, lq in {"1398": 0.05, "1295": 0.3, "8847": 0.02, "1340": 1.0, "6276": 0.05}.items()
+    }
+    fiche = calculer_fiche_commune("99999", mesures, [], date_reference)
+    assert fiche["scores"]["boisson"]["score"] == 100
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
