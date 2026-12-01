@@ -1,6 +1,18 @@
 from pipeline.cost_estimate import estimate_cost, VETO_THRESHOLDS
 
 
+# Seuils de déclenchement des conseils liés au chlore. Les anciens seuils
+# (carafe dès 0,05 mg/L de chlore libre, pommeau dès 0,15 mg/L de chlore
+# total) correspondent au résiduel normal d'un réseau désinfecté : ces
+# conseils sortaient pour 89 % et 74 % des communes et ne distinguaient plus
+# rien. Ils sont réservés aux teneurs nettement perceptibles.
+SEUIL_CARAFE_CHLORE_LIBRE = 0.30      # mg/L — conseil gratuit (laisser reposer l'eau)
+SEUIL_POMMEAU_CHLORE_TOTAL = 0.50     # mg/L — conseil d'achat, seuil plus exigeant
+# Le texte du conseil nitrates recommande un osmoseur « si > 40 mg/L » :
+# l'estimation de coût de l'osmoseur n'est jointe qu'au-delà de ce seuil.
+SEUIL_OSMOSEUR_NITRATES = 40.0        # mg/L
+
+
 def generate_recommendations(mesures: dict, bact_actif: bool) -> list[dict]:
     """Matrice de recommandations personnalisées (§4), avec estimation
     budgétaire attachée (§4.1) pour les recommandations d'équipement.
@@ -62,7 +74,7 @@ def generate_recommendations(mesures: dict, bact_actif: bool) -> list[dict]:
                 "Osmoseur recommandé si > 40 mg/L."
             ),
         }
-        cout = estimate_cost("1340", nitrates)
+        cout = estimate_cost("1340", nitrates) if nitrates > SEUIL_OSMOSEUR_NITRATES else None
         if cout:
             reco["estimation_cout"] = cout
         recos.append(reco)
@@ -97,7 +109,7 @@ def generate_recommendations(mesures: dict, bact_actif: bool) -> list[dict]:
             reco["estimation_cout"] = cout
         recos.append(reco)
 
-    if chlore_total is not None and chlore_total > 0.15:
+    if chlore_total is not None and chlore_total > SEUIL_POMMEAU_CHLORE_TOTAL:
         recos.append({
             "usage": "cosmetique",
             "type": "pommeau_filtrant",
@@ -105,7 +117,7 @@ def generate_recommendations(mesures: dict, bact_actif: bool) -> list[dict]:
             "description": "Pommeau de douche avec filtre KDF ou billes céramiques recommandé.",
         })
 
-    if chlore_libre is not None and chlore_libre > 0.05:
+    if chlore_libre is not None and chlore_libre > SEUIL_CARAFE_CHLORE_LIBRE:
         recos.append({
             "usage": "boisson",
             "type": "carafe",

@@ -111,6 +111,15 @@ CODES_CONSOMMES = set(PESTICIDE_CODES) | set(METABOLITES_NON_PERTINENTS) | set(M
 CODE_PLOMB = "1382"
 SEUIL_DEPASSEMENTS_PLOMB_VETO = 2
 
+# Codes SANDRE équivalents, ramenés au code historique utilisé par le moteur.
+# Depuis les exports 2026, le titre hydrotimétrique (TH) est rapporté sous
+# 7972 et non plus 1345 (7 lignes en 2026 contre ~74 000 par an avant, vérifié
+# sur les fichiers DIS). Sans cet alias, la dureté disparaît des fiches à
+# mesure que les mesures 2025 sortent de la fenêtre.
+ALIAS_CODES_PARAMETRE = {
+    "7972": "1345",  # Titre hydrotimétrique (TH), °f
+}
+
 FENETRE_MAX_JOURS = 730  # borne haute de selectionner_fenetre_jours (§2.5.1) — une mesure
                           # plus ancienne ne peut jamais entrer dans un calcul de score.
 
@@ -149,6 +158,66 @@ def _score_pondere_avec_veto(composantes: list, veto_actif: bool, veto_composant
     if veto_actif and veto_composante is not None:
         brut = min(brut, arrondi(veto_composante))
     return arrondi(max(0.0, min(100.0, brut)))
+
+
+# Libellés des molécules dont le code SANDRE a été vérifié sur Hub'eau ; les
+# autres sont affichées par leur code plutôt que sous un nom non vérifié.
+NOMS_PESTICIDES = {
+    "1473": "Chlorothalonil",
+    "6894": "Métazachlore OXA",
+    "6895": "Métazachlore ESA",
+    "7717": "Chlorothalonil R417888",
+}
+
+
+def _fr(valeur: float) -> str:
+    """Nombre au format français, 3 chiffres significatifs (0.123 -> '0,123')."""
+    return f"{valeur:.3g}".replace(".", ",")
+
+
+def construire_diagnostic_sanitaire(*, bact_actif: bool, nitrates: float, nitrites: float,
+                                     pb: float, as_: float, cd: float,
+                                     pesticide_molecule_max: float, pesticide_molecule_code: str | None,
+                                     pesticide_total: float, pfas: float) -> dict:
+    """Décompose le veto sanitaire en motifs lisibles (spec « diagnostic
+    transparent »). Reprend une à une les conditions de `veto_sanitaire`
+    (mêmes seuils, mêmes comparaisons strictes) : `veto_actif` est donc
+    toujours égal à `scores.boisson.veto_sanitaire`. Les valeurs sont les
+    moyennes pondérées de la fenêtre, celles-là mêmes qui déclenchent le veto."""
+    motifs = []
+
+    def ajouter(parametre, code, valeur, unite, seuil):
+        motifs.append({
+            "parametre": parametre, "code_sandre": code, "valeur": round(valeur, 4),
+            "unite": unite, "seuil_limite": seuil,
+            "message": f"{parametre} : {_fr(valeur)} {unite} en moyenne sur la période, "
+                       f"pour une limite de {_fr(seuil)} {unite}.",
+        })
+
+    if bact_actif:
+        motifs.append({
+            "parametre": "Bactériologie", "code_sandre": None, "valeur": None, "unite": None,
+            "seuil_limite": None,
+            "message": "Le dernier prélèvement est non conforme sur le plan bactériologique.",
+        })
+    if nitrates > 50:
+        ajouter("Nitrates", "1340", nitrates, "mg/L", 50)
+    if nitrites > 0.1:
+        ajouter("Nitrites", "1339", nitrites, "mg/L", 0.1)
+    if pb > 10:
+        ajouter("Plomb", "1382", pb, "µg/L", 10)
+    if as_ > 10:
+        ajouter("Arsenic", "1369", as_, "µg/L", 10)
+    if cd > 5:
+        ajouter("Cadmium", "1388", cd, "µg/L", 5)
+    if pesticide_molecule_max > 0.1:
+        nom = NOMS_PESTICIDES.get(pesticide_molecule_code, f"Pesticide (code SANDRE {pesticide_molecule_code})")
+        ajouter(nom, pesticide_molecule_code, pesticide_molecule_max, "µg/L", 0.1)
+    if pesticide_total > 0.5:
+        ajouter("Total des pesticides", "6276", pesticide_total, "µg/L", 0.5)
+    if pfas > 0.1:
+        ajouter("PFAS (somme de 20 substances)", "8847", pfas, "µg/L", 0.1)
+    return {"veto_actif": bool(motifs), "motifs": motifs}
 
 
 def isoler_depassement_plomb(mesures_plomb: list) -> tuple[list, list]:
@@ -204,12 +273,14 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
     # --- Pesticides & PFAS (§3.1.1) ---
     pesticide_total, pesticide_total_dispo = _valeur_disponible(mesures_par_parametre, "6276", fenetre, date_reference)
     pesticide_molecule_max = None
+    pesticide_molecule_code = None
     molecule_dispo = False
     for code in PESTICIDE_CODES:
         v, dispo = _valeur_disponible(mesures_par_parametre, code, fenetre, date_reference)
         if dispo:
             molecule_dispo = True
-            pesticide_molecule_max = v if pesticide_molecule_max is None else max(pesticide_molecule_max, v)
+            if pesticide_molecule_max is None or v > pesticide_molecule_max:
+                pesticide_molecule_max, pesticide_molecule_code = v, code
     # Métabolites non pertinents : ramenés à l'échelle de la limite de qualité
     # (valeur / valeur indicative × 0,1) pour ne dégrader la note qu'à
     # l'approche de LEUR seuil. Ils pèsent sur P_pest mais jamais sur le veto
@@ -302,6 +373,13 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         pesticide_molecule_max=pesticide_molecule_max or 0.0, pesticide_total=pesticide_total or 0.0,
         pfas=pfas_total or 0.0,
     )
+    diagnostic_sanitaire = construire_diagnostic_sanitaire(
+        bact_actif=bact_actif, nitrates=nitrates or 0.0, nitrites=nitrites or 0.0,
+        pb=valeurs_metaux.get("1382", 0.0), as_=valeurs_metaux.get("1369", 0.0),
+        cd=valeurs_metaux.get("1388", 0.0),
+        pesticide_molecule_max=pesticide_molecule_max or 0.0, pesticide_molecule_code=pesticide_molecule_code,
+        pesticide_total=pesticide_total or 0.0, pfas=pfas_total or 0.0,
+    )
     score_boisson_val = _score_pondere_avec_veto(
         [(s_securite, 0.55), (s_mineraux, 0.25), (s_gout, 0.20)],
         veto_actif=veto, veto_composante=s_securite,
@@ -387,6 +465,7 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
                 },
             },
         },
+        "diagnostic_sanitaire": diagnostic_sanitaire,
         "alertes_localisees": alertes_localisees,
         "recommandations": recommandations,
     }
@@ -413,6 +492,7 @@ def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: s
 
     mesures_par_commune: dict = {}
     for code_insee, code_parametre, mesure in iter_mesures_multi(result_paths, prelevements):
+        code_parametre = ALIAS_CODES_PARAMETRE.get(code_parametre, code_parametre)
         if code_parametre not in CODES_CONSOMMES:
             continue
         if not 0 <= (date_reference - mesure.date_prelevement).days <= FENETRE_MAX_JOURS:

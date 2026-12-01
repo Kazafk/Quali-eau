@@ -86,3 +86,34 @@ def test_pipeline_ecrit_carte_scores_json(tmp_path):
     # cosmetique.score : il est donc toujours None avec ces données, même si
     # la commune est "complet" (score_boisson, lui, ne dépend que de 1340/1506 ici).
     assert carte["34116"]["score_cosmetique"] is None
+
+
+def test_th_rapporte_sous_le_code_2026_alimente_la_durete(tmp_path):
+    # Depuis les exports 2026 le TH est codé 7972 (au lieu de 1345) : il doit
+    # alimenter le sous-score dureté et la recommandation adoucisseur.
+    from datetime import date
+
+    raw_dir = tmp_path / "raw" / "2026"
+    raw_dir.mkdir(parents=True)
+    (raw_dir / "DIS_PLV_2026.txt").write_text(
+        "cddept,cdreseau,inseecommuneprinc,nomcommuneprinc,cdreseauamont,nomreseauamont,pourcentdebit,"
+        "referenceprel,dateprel,heureprel,conclusionprel,ugelib,distrlib,moalib,plvconformitebacterio,"
+        "plvconformitechimique,plvconformitereferencebact,plvconformitereferencechim\n"
+        '"012","012000001","12345","TESTVILLE","","","","REF-TH","2026-06-10","09h00","x","","","","C","C","C","C"\n',
+        encoding="utf-8")
+    (raw_dir / "DIS_RESULT_2026.txt").write_text(
+        "cddept,referenceprel,cdparametresiseeaux,cdparametre,libmajparametre,libminparametre,libwebparametre,"
+        "qualitparam,insituana,rqana,cdunitereferencesiseeaux,cdunitereference,limitequal,refqual,valtraduite,"
+        "casparam,referenceanl\n"
+        '"012","REF-TH","TH","7972","TITRE HYDROTIMÉTRIQUE","Titre hydrotimétrique",,"N","L","32,5","°f","28","","","32.500000","","ANL-TH"\n',
+        encoding="utf-8")
+    (raw_dir / "DIS_COM_UDI_2026.txt").write_text(
+        "inseecommune,nomcommune,quartier,cdreseau,nomreseau,debutalim\n"
+        '"12345","TESTVILLE","-","012000001","RESEAU TEST","2010-01-01"\n', encoding="utf-8")
+
+    output_dir = tmp_path / "output"
+    main(raw_dir=str(tmp_path / "raw"), output_dir=str(output_dir), date_reference=date(2026, 12, 1))
+
+    fiche = json.loads((output_dir / "communes" / "12345.json").read_text(encoding="utf-8"))
+    assert fiche["scores"]["cosmetique"]["sous_scores"]["durete_calcaire"] == 53  # 75 - 3 × (32,5 - 25)
+    assert any(r["type"] == "adoucisseur" for r in fiche["recommandations"])

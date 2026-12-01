@@ -3,7 +3,7 @@ from pipeline.recommendations import generate_recommendations
 
 def test_recommandations_exemple_paris():
     # Reprend l'exemple de la fiche communale (§5.3) : TH=30.19 (>25, palier "eleve"),
-    # chlore libre=0.12 (>0.05 -> carafe), chlore total=0.12 (<=0.15 -> pas de pommeau),
+    # chlore libre=0.12 et chlore total=0.12 (résiduel normal -> ni carafe ni pommeau),
     # nitrates=18.4 (<=25 -> pas de reco nitrates), pas de pollution chimique significative.
     mesures = {
         "1345": 30.19,
@@ -16,7 +16,7 @@ def test_recommandations_exemple_paris():
     }
     recos = generate_recommendations(mesures, bact_actif=False)
     types = {r["type"] for r in recos}
-    assert types == {"carafe", "adoucisseur"}
+    assert types == {"adoucisseur"}
 
     adoucisseur = next(r for r in recos if r["type"] == "adoucisseur")
     assert adoucisseur["estimation_cout"]["niveau_severite"] == "eleve"
@@ -82,7 +82,7 @@ def test_recommandations_nitrates_biberons():
 
 
 def test_recommandations_pommeau_filtrant():
-    mesures = {"1345": 5.0, "1399": 0.25}
+    mesures = {"1345": 5.0, "1399": 0.6}
     recos = generate_recommendations(mesures, bact_actif=False)
     reco = next(r for r in recos if r["type"] == "pommeau_filtrant")
     assert reco["usage"] == "cosmetique"
@@ -93,3 +93,27 @@ def test_recommandations_metaux_traces():
     recos = generate_recommendations(mesures, bact_actif=False)
     reco = next(r for r in recos if r["type"] == "metaux_traces")
     assert reco["usage"] == "cosmetique"
+
+
+def test_chlore_residuel_normal_ne_declenche_aucun_conseil():
+    # 0,25 mg/L : résiduel courant d'un réseau désinfecté -> ni carafe ni pommeau.
+    recos = generate_recommendations({"1345": 5.0, "1398": 0.25, "1399": 0.25}, bact_actif=False)
+    assert recos == []
+
+
+def test_chlore_libre_nettement_perceptible_declenche_la_carafe_seule():
+    recos = generate_recommendations({"1345": 5.0, "1398": 0.35, "1399": 0.40}, bact_actif=False)
+    assert {r["type"] for r in recos} == {"carafe"}
+
+
+def test_nitrates_entre_25_et_40_conseil_sans_cout_d_osmoseur():
+    # Le texte dit « osmoseur recommandé si > 40 mg/L » : pas de devis en dessous.
+    recos = generate_recommendations({"1345": 5.0, "1340": 30.0}, bact_actif=False)
+    reco = next(r for r in recos if r["type"] == "nitrates_biberons")
+    assert "estimation_cout" not in reco
+
+
+def test_nitrates_au_dessus_de_40_joint_le_cout_de_l_osmoseur():
+    recos = generate_recommendations({"1345": 5.0, "1340": 45.0}, bact_actif=False)
+    reco = next(r for r in recos if r["type"] == "nitrates_biberons")
+    assert reco["estimation_cout"]["niveau_severite"] == "eleve"

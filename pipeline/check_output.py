@@ -36,8 +36,67 @@ def verifier(output_dir: str) -> list[str]:
     return erreurs
 
 
+COMMUNES_TEMOINS = {"75056": "Paris", "69123": "Lyon", "13055": "Marseille", "31555": "Toulouse",
+                    "44109": "Nantes", "59350": "Lille", "67482": "Strasbourg", "33063": "Bordeaux"}
+
+
+def _classe(score):
+    if score is None:
+        return "-"
+    return "A" if score >= 80 else "B" if score >= 60 else "C" if score >= 40 else "D" if score >= 20 else "E"
+
+
+def resume(output_dir: str) -> str:
+    """Synthèse lisible du jeu généré (répartition des classes, vetos et
+    leurs motifs, fréquence de chaque recommandation, communes témoins).
+    Imprimée dans le journal du workflow : permet de juger l'effet d'un
+    changement de méthode sur les données réelles AVANT de le fusionner."""
+    from collections import Counter
+    communes_dir = os.path.join(output_dir, "communes")
+    classes = {"boisson": Counter(), "cosmetique": Counter()}
+    recos, motifs = Counter(), Counter()
+    n = vetos = localisees = 0
+    temoins = {}
+    for nom in os.listdir(communes_dir):
+        with open(os.path.join(communes_dir, nom), encoding="utf-8") as f:
+            fiche = json.load(f)
+        scores = fiche.get("scores")
+        if not scores:
+            continue
+        n += 1
+        for usage in classes:
+            classes[usage][_classe(scores[usage]["score"])] += 1
+        vetos += bool(scores["boisson"]["veto_sanitaire"])
+        localisees += bool(fiche.get("alertes_localisees"))
+        for m in (fiche.get("diagnostic_sanitaire") or {}).get("motifs", []):
+            motifs[m["parametre"]] += 1
+        for r in fiche.get("recommandations", []):
+            recos[r["type"]] += 1
+        code = nom[:-5]
+        if code in COMMUNES_TEMOINS:
+            temoins[code] = (scores["boisson"]["score"], scores["cosmetique"]["score"],
+                             scores["boisson"]["veto_sanitaire"])
+    if not n:
+        return "Aucune commune scorée."
+    lignes = [f"Communes scorées : {n}"]
+    for usage, compteur in classes.items():
+        lignes.append(f"Classes {usage} : " + "  ".join(
+            f"{c} {100 * compteur[c] / n:.1f}%" for c in "ABCDE-" if compteur[c]))
+    lignes.append(f"Vetos sanitaires : {vetos} ({100 * vetos / n:.1f}%)  |  alertes localisées : {localisees}")
+    lignes.append("Motifs de veto : " + ", ".join(f"{k} {v}" for k, v in motifs.most_common()))
+    lignes.append("Recommandations : " + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in recos.most_common()))
+    for code, nom in COMMUNES_TEMOINS.items():
+        if code in temoins:
+            b, c, veto = temoins[code]
+            lignes.append(f"  {nom:<11} boisson {b}  cosmétique {c}{'  VETO' if veto else ''}")
+    return "\n".join(lignes)
+
+
 if __name__ == "__main__":
-    anomalies = verifier(sys.argv[1] if len(sys.argv) > 1 else os.path.join("public", "data"))
+    dossier = sys.argv[1] if len(sys.argv) > 1 else os.path.join("public", "data")
+    anomalies = verifier(dossier)
+    if not anomalies:
+        print(resume(dossier))
     for a in anomalies:
         print(f"::error::Données non publiables — {a}")
     sys.exit(1 if anomalies else 0)

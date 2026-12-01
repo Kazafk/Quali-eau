@@ -457,3 +457,60 @@ def test_un_depassement_isole_d_arsenic_declenche_toujours_le_veto():
     fiche = calculer_fiche_commune("99999", {"1369": [_mesure(13.0, 30, date_reference)]}, [], date_reference)
     assert fiche["scores"]["boisson"]["veto_sanitaire"] is True
     assert fiche["alertes_localisees"] == []
+
+
+from pipeline.compute_scores import construire_diagnostic_sanitaire
+from pipeline.scoring import veto_sanitaire
+
+_SANS_DEPASSEMENT = dict(bact_actif=False, nitrates=10.0, nitrites=0.01, pb=1.0, as_=1.0, cd=0.5,
+                         pesticide_molecule_max=0.02, pesticide_total=0.05, pfas=0.01)
+
+
+def _diagnostic(**surcharge):
+    return construire_diagnostic_sanitaire(pesticide_molecule_code="7717", **{**_SANS_DEPASSEMENT, **surcharge})
+
+
+def test_diagnostic_sans_depassement_aucun_motif():
+    assert _diagnostic() == {"veto_actif": False, "motifs": []}
+
+
+@pytest.mark.parametrize("surcharge, code", [
+    ({"nitrates": 62.0}, "1340"), ({"nitrites": 0.3}, "1339"), ({"pb": 14.0}, "1382"),
+    ({"as_": 12.0}, "1369"), ({"cd": 6.0}, "1388"), ({"pesticide_molecule_max": 0.25}, "7717"),
+    ({"pesticide_total": 0.8}, "6276"), ({"pfas": 0.18}, "8847"), ({"bact_actif": True}, None),
+])
+def test_diagnostic_un_motif_par_condition_de_veto(surcharge, code):
+    d = _diagnostic(**surcharge)
+    assert d["veto_actif"] is True
+    assert [m["code_sandre"] for m in d["motifs"]] == [code]
+    # Cohérence avec la règle de veto elle-même.
+    assert veto_sanitaire(**{**_SANS_DEPASSEMENT, **surcharge}) is True
+
+
+def test_diagnostic_valeur_au_seuil_exact_ne_compte_pas():
+    # Mêmes comparaisons strictes que veto_sanitaire.
+    au_seuil = dict(nitrates=50.0, nitrites=0.1, pb=10.0, as_=10.0, cd=5.0,
+                    pesticide_molecule_max=0.1, pesticide_total=0.5, pfas=0.1)
+    assert _diagnostic(**au_seuil)["motifs"] == []
+    assert veto_sanitaire(**{**_SANS_DEPASSEMENT, **au_seuil}) is False
+
+
+def test_diagnostic_plusieurs_motifs_et_message_lisible():
+    d = _diagnostic(nitrates=62.0, pfas=0.18)
+    assert [m["code_sandre"] for m in d["motifs"]] == ["1340", "8847"]
+    assert d["motifs"][1]["message"] == ("PFAS (somme de 20 substances) : 0,18 µg/L en moyenne sur la période, "
+                                         "pour une limite de 0,1 µg/L.")
+
+
+def test_diagnostic_molecule_au_code_non_verifie_affichee_par_son_code():
+    d = construire_diagnostic_sanitaire(pesticide_molecule_code="1107",
+                                        **{**_SANS_DEPASSEMENT, "pesticide_molecule_max": 0.3})
+    assert d["motifs"][0]["parametre"] == "Pesticide (code SANDRE 1107)"
+
+
+def test_fiche_expose_le_motif_du_veto_et_reste_coherente():
+    date_reference = date(2026, 12, 1)
+    fiche = calculer_fiche_commune("99999", {"1340": [_mesure(62.0, 30, date_reference)]}, [], date_reference)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is True
+    assert fiche["diagnostic_sanitaire"]["veto_actif"] is True
+    assert fiche["diagnostic_sanitaire"]["motifs"][0]["parametre"] == "Nitrates"
