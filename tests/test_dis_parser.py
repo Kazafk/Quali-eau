@@ -172,3 +172,10 @@ def test_iter_mesures_multi_chaine_plusieurs_annees():
     ], prelevements))
     valeurs = sorted(m.valeur for _, code, m in resultats if code == "1340")
     assert valeurs == [10.0, 12.0]
+
+
+def test_iter_mesures_porte_le_code_reseau_du_prelevement():
+    prelevements = load_prelevements(os.path.join(FIXTURES_DIR, "DIS_PLV_sample.txt"))
+    mesures = list(iter_mesures(os.path.join(FIXTURES_DIR, "DIS_RESULT_sample.txt"), prelevements))
+    assert mesures
+    assert all(m.code_reseau for _, _, m in mesures)

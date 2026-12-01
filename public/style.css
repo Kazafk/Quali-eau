@@ -81,6 +81,9 @@ main { position: relative; flex: 1; display: flex; }
 .jauge h3 { margin: 0 0 4px; font-size: 0.95rem; }
 .jauge-score { font-size: 1.3rem; font-weight: 700; }
 .jauge-veto { color: #c0392b; font-weight: 600; margin: 4px 0; }
+.alerte-localisee { border-left: 4px solid #f2994a; background: #fff6ec; padding: 8px 12px; margin: 10px 0; font-size: 0.85rem; }
+.alerte-localisee h3 { margin: 0 0 4px; font-size: 0.95rem; }
+.alerte-localisee p { margin: 4px 0; }
 .jauge-indispo { color: #777; font-style: italic; }
 .sous-score-row { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 2px 0; }
 .reco { margin-bottom: 10px; font-size: 0.85rem; }

@@ -37,6 +37,31 @@ export function jaugeHtml(titre, score, sousScores, vetoSanitaire) {
     </div>`;
 }
 
+function formaterDate(iso) {
+  const [annee, mois, jour] = String(iso).split('-');
+  return jour && mois && annee ? `${jour}/${mois}/${annee}` : String(iso);
+}
+
+function formaterNombre(valeur) {
+  return String(valeur).replace('.', ',');
+}
+
+// Dépassement isolé (un seul prélèvement) : affiché avec sa date et son réseau,
+// sans peser sur le score de la commune (cf. page méthodologie).
+export function alertesLocaliseesHtml(alertes) {
+  if (!alertes || alertes.length === 0) return '';
+  const items = alertes.map((a) => {
+    const reseau = a.nom_reseau ? `, réseau ${echapperHtml(a.nom_reseau)}` : '';
+    return `<p><strong>${echapperHtml(a.parametre)} : ${echapperHtml(formaterNombre(a.valeur))} ${echapperHtml(a.unite)}</strong> (limite ${echapperHtml(formaterNombre(a.limite_qualite))} ${echapperHtml(a.unite)}) le ${echapperHtml(formaterDate(a.date_prelevement))}${reseau}.</p>`;
+  }).join('');
+  return `
+    <div class="alerte-localisee">
+      <h3>⚠ Prélèvement isolé non conforme</h3>
+      ${items}
+      <p>Un seul prélèvement est concerné : il n'est pas compté dans le score de la commune. Le plomb provient le plus souvent des canalisations de l'immeuble et non du réseau public. Si votre immeuble est ancien, faites vérifier vos canalisations ou demandez une analyse à votre robinet.</p>
+    </div>`;
+}
+
 function sectionRecommandations(titre, items) {
   if (!items || items.length === 0) return '';
   const html = items.map((r) => {
@@ -77,6 +102,7 @@ function rendreFiche(nom, codeInsee, fiche) {
   contenu.innerHTML = `
     <h2>${echapperHtml(nom)}</h2>
     <p class="panel-code">${codeInsee}</p>
+    ${alertesLocaliseesHtml(fiche.alertes_localisees)}
     ${jaugeHtml('🥤 Boisson & Santé', fiche.scores.boisson.score, fiche.scores.boisson.sous_scores, fiche.scores.boisson.veto_sanitaire)}
     ${jaugeHtml('🧴 Cosmétique & Lavage', fiche.scores.cosmetique.score, fiche.scores.cosmetique.sous_scores, false)}
     ${recommandationsHtml(fiche.recommandations)}

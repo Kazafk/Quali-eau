@@ -8,6 +8,7 @@ class Mesure:
     valeur: float
     sous_lq: bool
     date_prelevement: date
+    code_reseau: str | None = None  # réseau (UDI) du prélèvement, pour les alertes localisées
 
 
 @dataclass

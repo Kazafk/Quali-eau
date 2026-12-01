@@ -102,6 +102,15 @@ CODES_CONSOMMES = set(PESTICIDE_CODES) | set(METABOLITES_NON_PERTINENTS) | set(M
     "1345", "1399", "1302", "1392", "1393", "1394",
 }
 
+# Plomb : un dépassement isolé ne déclenche pas de veto communal. Le plomb
+# provient le plus souvent des canalisations de l'immeuble où le prélèvement
+# est fait, pas du réseau : une seule mesure à un robinet ne doit pas classer
+# toute la commune en alerte (cas réel de Paris : 1 mesure à 13 µg/L). Elle
+# est remontée dans `alertes_localisees` avec sa date et son réseau. À partir
+# de 2 dépassements dans la fenêtre, le plomb retrouve le traitement normal.
+CODE_PLOMB = "1382"
+SEUIL_DEPASSEMENTS_PLOMB_VETO = 2
+
 FENETRE_MAX_JOURS = 730  # borne haute de selectionner_fenetre_jours (§2.5.1) — une mesure
                           # plus ancienne ne peut jamais entrer dans un calcul de score.
 
@@ -142,8 +151,24 @@ def _score_pondere_avec_veto(composantes: list, veto_actif: bool, veto_composant
     return arrondi(max(0.0, min(100.0, brut)))
 
 
+def isoler_depassement_plomb(mesures_plomb: list) -> tuple[list, list]:
+    """Sépare les mesures de plomb de la fenêtre en (mesures retenues pour le
+    score, alertes localisées). S'il y a exactement un dépassement de la
+    limite de qualité, il est retiré du calcul et renvoyé comme alerte
+    localisée ; avec 0 ou >= 2 dépassements, toutes les mesures sont retenues
+    et aucune alerte localisée n'est émise (le veto normal s'applique)."""
+    limite = METAUX_LQ[CODE_PLOMB]
+    depassements = [m for m in mesures_plomb if not m.sous_lq and m.valeur > limite]
+    if not depassements or len(depassements) >= SEUIL_DEPASSEMENTS_PLOMB_VETO:
+        return mesures_plomb, []
+    isole = depassements[0]
+    retenues = [m for m in mesures_plomb if m is not isole]
+    return retenues, [isole]
+
+
 def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
-                            historique_bacterio: list, date_reference: date) -> dict:
+                            historique_bacterio: list, date_reference: date,
+                            noms_reseaux: dict | None = None) -> dict:
     """Assemble la fiche communale complète (§5.3) pour une commune, à partir
     des Mesure déjà jointes (dict[code_parametre, list[Mesure]]) et de
     l'historique de conformité bactériologique. Tout paramètre absent de la
@@ -205,6 +230,24 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
 
     pfas_total, pfas_dispo = _valeur_disponible(mesures_par_parametre, "8847", fenetre, date_reference)
     p_pfas = score_pfas(pfas_total) if pfas_dispo else None
+
+    # --- Plomb : dépassement isolé -> alerte localisée, hors score et hors veto ---
+    plomb_retenu, plomb_isole = isoler_depassement_plomb(fenetre(mesures_par_parametre.get(CODE_PLOMB, [])))
+    if plomb_isole:
+        mesures_par_parametre = {**mesures_par_parametre, CODE_PLOMB: plomb_retenu}
+    alertes_localisees = [
+        {
+            "code_parametre": CODE_PLOMB,
+            "parametre": "Plomb",
+            "valeur": m.valeur,
+            "unite": "µg/L",
+            "limite_qualite": METAUX_LQ[CODE_PLOMB],
+            "date_prelevement": m.date_prelevement.isoformat(),
+            "code_reseau": m.code_reseau,
+            "nom_reseau": (noms_reseaux or {}).get(m.code_reseau),
+        }
+        for m in plomb_isole
+    ]
 
     # --- Métaux toxiques (§3.1.1 v1.5, LQ seule) ---
     valeurs_metaux = {}
@@ -344,6 +387,7 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
                 },
             },
         },
+        "alertes_localisees": alertes_localisees,
         "recommandations": recommandations,
     }
 
@@ -393,7 +437,10 @@ def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: s
     for code_insee in codes_connus:
         mesures_par_parametre = mesures_par_commune.get(code_insee, {})
         historique = historique_bacterio_par_commune.get(code_insee, [])
-        fiches[code_insee] = calculer_fiche_commune(code_insee, mesures_par_parametre, historique, date_reference)
+        noms_reseaux = {r.code_reseau: r.nom_reseau for r in reseaux_par_commune.get(code_insee, [])}
+        fiches[code_insee] = calculer_fiche_commune(
+            code_insee, mesures_par_parametre, historique, date_reference, noms_reseaux=noms_reseaux,
+        )
     return fiches
 
 

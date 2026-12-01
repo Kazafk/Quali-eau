@@ -393,3 +393,67 @@ def test_molecule_pertinente_au_meme_niveau_declenche_toujours_le_veto():
     fiche = _fiche_avec_pesticide("7717", 0.45)
     assert fiche["scores"]["boisson"]["veto_sanitaire"] is True
     assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 11
+
+
+def _plomb(valeur, jours, date_reference, sous_lq=False, code_reseau="075000221"):
+    from datetime import timedelta
+    return Mesure(valeur=valeur, sous_lq=sous_lq,
+                  date_prelevement=date_reference - timedelta(days=jours), code_reseau=code_reseau)
+
+
+def test_plomb_depassement_isole_devient_alerte_localisee_sans_veto():
+    # Cas réel Paris : une seule mesure de plomb à 13 µg/L (01/06/2026, réseau CENTRE).
+    date_reference = date(2026, 12, 1)
+    mesures = {
+        "1382": [_plomb(13.0, 183, date_reference)],
+        "1340": [_mesure(20.0, j, date_reference) for j in (10, 40, 70, 100, 130)],
+    }
+    fiche = calculer_fiche_commune("75056", mesures, [], date_reference,
+                                   noms_reseaux={"075000221": "CENTRE"})
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 100
+    assert fiche["alertes_localisees"] == [{
+        "code_parametre": "1382", "parametre": "Plomb", "valeur": 13.0, "unite": "µg/L",
+        "limite_qualite": 10.0, "date_prelevement": "2026-06-01",
+        "code_reseau": "075000221", "nom_reseau": "CENTRE",
+    }]
+
+
+def test_plomb_depassement_isole_les_autres_mesures_restent_dans_le_score():
+    date_reference = date(2026, 12, 1)
+    mesures = {"1382": [_plomb(13.0, 30, date_reference), _plomb(2.0, 60, date_reference),
+                        _plomb(1.0, 90, date_reference, sous_lq=True), _plomb(3.0, 120, date_reference)]}
+    fiche = calculer_fiche_commune("99999", mesures, [], date_reference)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 100
+    assert len(fiche["alertes_localisees"]) == 1
+    assert fiche["alertes_localisees"][0]["nom_reseau"] is None  # référentiel réseau absent
+
+
+def test_plomb_deux_depassements_declenchent_le_veto_normal():
+    date_reference = date(2026, 12, 1)
+    mesures = {"1382": [_plomb(13.0, 30, date_reference), _plomb(15.0, 60, date_reference)]}
+    fiche = calculer_fiche_commune("99999", mesures, [], date_reference)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is True
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] < 60
+    assert fiche["alertes_localisees"] == []
+
+
+def test_plomb_depassement_hors_fenetre_n_est_pas_signale():
+    # 4 dates récentes -> fenêtre de 365 j ; un dépassement vieux de 500 j est ignoré.
+    date_reference = date(2026, 12, 1)
+    mesures = {
+        "1382": [_plomb(13.0, 500, date_reference)],
+        "1340": [_mesure(20.0, j, date_reference) for j in (10, 40, 70, 100)],
+    }
+    fiche = calculer_fiche_commune("99999", mesures, [], date_reference)
+    assert fiche["alertes_localisees"] == []
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
+
+
+def test_un_depassement_isole_d_arsenic_declenche_toujours_le_veto():
+    # Garde-fou : l'exception ne vaut que pour le plomb.
+    date_reference = date(2026, 12, 1)
+    fiche = calculer_fiche_commune("99999", {"1369": [_mesure(13.0, 30, date_reference)]}, [], date_reference)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is True
+    assert fiche["alertes_localisees"] == []
