@@ -13,7 +13,13 @@ def ponderation_temporelle(delta_jours: int) -> float:
 
 
 def moyenne_ponderee(mesures: list[Mesure], date_reference: date) -> float | None:
-    """Moyenne pondérée par ancienneté (§2.5.2). None si aucune mesure."""
+    """Moyenne pondérée par ancienneté (§2.5.2). None si aucune mesure.
+
+    Une mesure sous la limite de quantification (`sous_lq`) porte dans
+    `valeur` la LQ elle-même (ex. "<0,05" -> 0.05), pas une concentration
+    mesurée. Elle compte pour 0 dans la moyenne : §2.5.3 exige qu'une valeur
+    `< LQ` soit « non pénalisante ». La compter à la LQ faisait perdre des
+    points à une eau où rien n'a été détecté (chlore, turbidité, PFAS...)."""
     if not mesures:
         return None
     poids_total = 0.0
@@ -22,7 +28,7 @@ def moyenne_ponderee(mesures: list[Mesure], date_reference: date) -> float | Non
         delta_jours = (date_reference - m.date_prelevement).days
         poids = ponderation_temporelle(delta_jours)
         poids_total += poids
-        somme_ponderee += poids * m.valeur
+        somme_ponderee += poids * (0.0 if m.sous_lq else m.valeur)
     return somme_ponderee / poids_total
 
 

@@ -70,7 +70,7 @@ Sont concernés par le veto :
 - Non-conformité bactériologique active (ex. *E. coli*, Entérocoques)
 - Nitrates > 50 mg/L ou Nitrites > 0,1 mg/L
 - Métaux lourds hors normes (Plomb > 10 µg/L, Arsenic > 10 µg/L, Cadmium > 5 µg/L)
-- Dépassement de pesticides (molécule individuelle > 0,1 µg/L ou total > 0,5 µg/L)
+- Dépassement de pesticides (molécule ou métabolite pertinent > 0,1 µg/L, ou total > 0,5 µg/L) — les métabolites classés *non pertinents* par l'Anses (ex. chlorothalonil R471811) sont évalués par rapport à leur valeur indicative de 0,9 µg/L et ne déclenchent pas le veto
 - Dépassement de PFAS (somme des 20 PFAS > 0,1 µg/L)
 
 #### Composition des Sous-Scores Boisson :
@@ -141,21 +141,24 @@ Le projet adopte une **architecture 100 % statique hébergée sur GitHub Pages**
 
 ```mermaid
 flowchart TD
-    subgraph GitHub_Actions ["GitHub Actions (cron hebdo : lundi 6h UTC)"]
+    subgraph GitHub_Actions ["GitHub Actions (cron hebdo lundi 6h UTC, ou push sur master)"]
         direction TB
         G1["1. download_data.py<br/><i>Téléchargement ZIPs DIS data.gouv</i>"] --> G2["2. compute_scores.py<br/><i>Parsing TXT, agrégation & scoring</i>"]
-        G2 --> G3["3. actions-gh-pages<br/><i>Publication statique sur branch gh-pages</i>"]
+        G2 --> G3["3. check_output.py<br/><i>Garde-fou avant publication</i>"]
+        G3 --> G4["4. deploy-pages<br/><i>Publication directe (aucune donnée committée)</i>"]
     end
 
     subgraph GitHub_Pages ["Hébergement GitHub Pages (CDN)"]
         direction TB
         P1["<b>index.html / map.js / panel.js / style.css</b><br/><i>Vanilla JS + MapLibre GL</i>"]
-        P2["<b>data/national.geojson</b><br/><i>Carte nationale allégée</i>"]
+        P2["<b>data/carte_scores.json</b><br/><i>Scores par commune pour la carte (géométries jointes côté client)</i>"]
         P3["<b>data/communes/{code}.json</b><br/><i>~35 000 fiches lazy-loaded</i>"]
     end
 
     GitHub_Actions -->|Deploy| GitHub_Pages
 ```
+
+> Les fichiers de `public/data/` sont **générés** par le pipeline et ne sont pas versionnés : il faut exécuter le pipeline une fois (voir ci-dessous) avant de lancer le site en local.
 
 ---
 
@@ -165,19 +168,20 @@ flowchart TD
 Quali'eau/
 ├── .github/
 │   └── workflows/
-│       └── update-data.yml      # Workflow d'actualisation hebdomadaire des données
+│       └── update-data.yml      # Génération des données + déploiement GitHub Pages
 ├── pipeline/
 │   ├── download_data.py         # Téléchargement & extraction des données SISE-EAUX
 │   ├── compute_scores.py        # Moteur d'agrégation, de scoring et d'estimation budgétaire
+│   ├── check_output.py          # Garde-fou de cohérence avant publication
 │   └── requirements.txt         # Dépendances Python du pipeline
 ├── public/                      # Site web statique servi par GitHub Pages
 │   ├── index.html               # Interface utilisateur principale
 │   ├── map.js                   # Cartographie interactive (MapLibre GL)
 │   ├── panel.js                 # Affichage des fiches communales et graphiques
 │   ├── style.css                # Style CSS Vanilla (Design moderne & responsive)
-│   └── data/
+│   └── data/                    # Généré par le pipeline, non versionné
 │       ├── index.json           # Stats nationales & métadonnées du build
-│       ├── national.geojson     # Polygones/points communaux avec scores simplifiés
+│       ├── carte_scores.json    # Scores par commune pour la carte nationale
 │       └── communes/            # ~35 000 fiches JSON communales individuelles
 ├── tests/                       # Unit tests (pytest) pour le moteur de calcul
 ├── SPECIFICATION.md             # Spécifications techniques et algorithmiques détaillées
@@ -203,12 +207,12 @@ Quali'eau/
 
 2. Téléchargez les données officielles SISE-EAUX (data.gouv.fr) :
    ```bash
-   python pipeline/download_data.py
+   python -m pipeline.download_data
    ```
 
 3. Calculez les scores et générez les fichiers JSON statiques :
    ```bash
-   python pipeline/compute_scores.py
+   python -m pipeline.compute_scores
    ```
 
 ### Lancement du Serveur Web Local
