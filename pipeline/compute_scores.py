@@ -358,6 +358,7 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         ("plomb", valeurs_metaux.get("1382"), "1382" in valeurs_metaux),
         ("cadmium", valeurs_metaux.get("1388"), "1388" in valeurs_metaux),
         ("manganese", manganese_sante, manganese_sante_dispo),
+        ("turbidite", *_valeur_disponible(mesures_par_parametre, "1295", fenetre, date_reference)),
     ):
         if dispo:
             valeurs_precaution[ident] = valeur

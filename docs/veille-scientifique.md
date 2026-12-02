@@ -31,6 +31,9 @@ le niveau « vigilance » des fiches et le tableau de la page méthodologie
      la limite. Le repère de précaution est le niveau le plus bas solidement
      rapporté, **même si d'autres études ne le confirment pas**.
    - `aligne` : la réglementation est au moins aussi stricte que la littérature.
+   - `a_surveiller` : la littérature signale un effet, mais sans seuil
+     exploitable avec les données disponibles (ou le paramètre n'est pas encore
+     suivi). Aucun effet sur le score ; à réexaminer en priorité à la revue suivante.
    - En l'absence de données toxicologiques propres à une substance, la
      précaution s'applique : on retient le seuil le plus strict en usage.
 5. **Renseigner l'entrée** : `repere_precaution`, `plafond` (limite
@@ -56,4 +59,8 @@ le niveau « vigilance » des fiches et le tableau de la page méthodologie
   somme des 20, seule disponible — approximation prudente.
 - Trihalométhanes (sous-produits du chlore) : la littérature suggère un
   repère de 20 µg/L, mais le paramètre n'est pas encore suivi par le pipeline.
-- Polluants non examinés à ce jour : voir les entrées `non_examine`.
+- Signaux sans seuil exploitable (`a_surveiller`) : chlore résiduel et
+  microbiote, chlorures et pression artérielle, limites des bactéries
+  indicatrices, trihalométhanes.
+- La revue du 2026-12-02 des dix derniers paramètres n'a utilisé qu'une
+  requête par polluant (au lieu des deux prévues) : à compléter à la prochaine revue.

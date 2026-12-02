@@ -95,7 +95,10 @@ def test_fiche_tout_sous_les_reperes_score_inchange():
 
 @pytest.mark.parametrize("polluant", REFERENTIEL, ids=lambda p: p["id"])
 def test_referentiel_coherent(polluant):
-    assert polluant["statut"] in {"recherche_plus_severe", "aligne", "non_examine"}
+    assert polluant["statut"] in {"recherche_plus_severe", "aligne", "a_surveiller", "non_examine"}
+    if polluant["statut"] in {"aligne", "a_surveiller"}:
+        # Examiné mais sans repère : aucun effet sur le score, mais sourcé et daté.
+        assert polluant["repere_precaution"] is None and polluant["sources"] and polluant["date_revue"]
     if polluant["statut"] == "recherche_plus_severe":
         # Un repère appliqué doit être sourcé, daté, et plus strict que la limite.
         assert polluant["repere_precaution"] is not None and polluant["plafond"] > polluant["repere_precaution"]
@@ -109,9 +112,36 @@ def test_referentiel_coherent(polluant):
 
 
 def test_polluants_a_revoir_signale_les_non_examines_et_les_revues_de_plus_d_un_an():
-    assert "Nitrites (jamais examiné)" in polluants_a_revoir(date(2026, 12, 2))
-    assert not any(p.startswith("Nitrates") for p in polluants_a_revoir(date(2026, 12, 2)))
+    assert polluants_a_revoir(date(2026, 12, 3)) == []  # tout a été examiné le 2026-12-02
     assert "Nitrates (revue du 2026-12-02)" in polluants_a_revoir(date(2028, 1, 1))
+    assert len(polluants_a_revoir(date(2028, 1, 1))) == len(REFERENTIEL)
+
+
+def test_polluants_a_revoir_signale_une_entree_jamais_examinee(monkeypatch):
+    jamais = {"nom": "Uranium", "date_revue": None}
+    monkeypatch.setattr("pipeline.precaution.REFERENTIEL", [jamais])
+    assert polluants_a_revoir(date(2026, 12, 3)) == ["Uranium (jamais examiné)"]
+
+
+def test_identifiants_du_referentiel_uniques():
+    ids = [p["id"] for p in REFERENTIEL]
+    assert len(ids) == len(set(ids)) == len(PAR_ID)
+
+
+def test_turbidite_conforme_mais_au_dessus_du_repere_declenche_une_vigilance():
+    # 1,25 NFU : sous la limite de 2 NFU au robinet, au-dessus du repère de 0,5 NFU.
+    fiche = calculer_fiche_commune("99999", {"1295": _mesures(1.25)}, [], DATE_REF)
+    assert [v["id"] for v in fiche["vigilance"]] == ["turbidite"]
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 80
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
+
+
+def test_signal_a_surveiller_n_a_aucun_effet_sur_le_score():
+    # Chlorures : statut « a_surveiller », donc ni vigilance ni pénalité de sécurité.
+    assert PAR_ID["chlorures"]["statut"] == "a_surveiller"
+    fiche = calculer_fiche_commune("99999", {"1337": _mesures(240.0), "1340": _mesures(2.0)}, [], DATE_REF)
+    assert fiche["vigilance"] == []
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 100
 
 
 def test_referentiel_public_expose_les_liens_doi():
