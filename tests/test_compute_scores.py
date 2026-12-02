@@ -376,7 +376,10 @@ def test_metabolite_non_pertinent_sous_valeur_indicative_ne_declenche_pas_de_vet
     # avec veto quand ce métabolite était jugé au seuil de 0,1 µg/L.
     fiche = _fiche_avec_pesticide("8865", 0.45)
     assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
-    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] >= 90
+    # Pas d'alerte, mais une vigilance dès 0,1 µg/L (principe de précaution) :
+    # note 100 -> 60 entre 0,1 et 0,9 µg/L, soit 82,5 à 0,45 µg/L.
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 83
+    assert [v["id"] for v in fiche["vigilance"]] == ["chlorothalonil_r471811"]
     assert not any(r["type"] == "filtration_chimique" and r.get("estimation_cout", {}).get("niveau_severite") == "extreme"
                    for r in fiche["recommandations"])
 
@@ -406,7 +409,7 @@ def test_plomb_depassement_isole_devient_alerte_localisee_sans_veto():
     date_reference = date(2026, 12, 1)
     mesures = {
         "1382": [_plomb(13.0, 183, date_reference)],
-        "1340": [_mesure(20.0, j, date_reference) for j in (10, 40, 70, 100, 130)],
+        "1340": [_mesure(3.0, j, date_reference) for j in (10, 40, 70, 100, 130)],
     }
     fiche = calculer_fiche_commune("75056", mesures, [], date_reference,
                                    noms_reseaux={"075000221": "CENTRE"})

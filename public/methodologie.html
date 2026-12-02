@@ -86,6 +86,31 @@
           <li><strong>Chlore total</strong> : cible 0 mg/L</li>
         </ul>
 
+        <h2 id="veille">🔎 Veille scientifique &amp; principe de précaution</h2>
+        <p>Une limite réglementaire n'est pas toujours au niveau des connaissances scientifiques les plus récentes. Pour chaque polluant, le projet compare la limite en vigueur à la littérature publiée. Deux niveaux en découlent :</p>
+        <ul>
+          <li><strong>Alerte sanitaire</strong> : dépassement d'une limite réglementaire. Elle plafonne le score.</li>
+          <li><strong>Vigilance</strong> : eau conforme, mais au-dessus d'un <em>repère de précaution</em>. Elle abaisse le score de sécurité (de 100 au repère à 60 à la limite réglementaire) sans déclencher d'alerte.</li>
+        </ul>
+        <p><strong>Règle retenue : le principe de précaution.</strong> Quand des études rapportent des effets sous la limite réglementaire, le repère est le niveau le plus bas solidement rapporté, même si d'autres études ne le confirment pas. La plupart de ces études montrent des associations statistiques, pas des liens de cause à effet démontrés. Chaque revue est datée et refaite au moins une fois par an.</p>
+        <div id="table-veille"><p>Chargement du référentiel…</p></div>
+        <script>
+          fetch('data/referentiel_polluants.json').then((r) => r.json()).then((ref) => {
+            const e = (t) => String(t ?? '—').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+            const n = (v, u) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')} ${e(u)}`);
+            const statuts = {recherche_plus_severe: 'Recherche plus sévère', aligne: 'Alignée', non_examine: 'Non examiné'};
+            const lignes = ref.polluants.map((p) => `<tr>
+              <td>${e(p.nom)}</td><td>${n(p.limite_reglementaire, p.unite)}</td>
+              <td>${p.repere_precaution === 0 ? 'Toute valeur quantifiée' : n(p.repere_precaution, p.unite)}</td>
+              <td>${e(statuts[p.statut] || p.statut)}</td>
+              <td>${e(p.constat)} ${p.sources.map((s) => `<a href="${e(s.url)}" target="_blank" rel="noopener">${e(s.reference)}</a>`).join(' · ')}</td>
+              <td>${e(p.date_revue)}</td></tr>`).join('');
+            document.getElementById('table-veille').innerHTML = `<table class="table-veille"><thead><tr>
+              <th>Polluant</th><th>Limite réglementaire</th><th>Repère de précaution</th><th>Recherche vs réglementation</th><th>Constat et sources</th><th>Revue</th>
+              </tr></thead><tbody>${lignes}</tbody></table>`;
+          }).catch(() => { document.getElementById('table-veille').innerHTML = '<p>Référentiel indisponible.</p>'; });
+        </script>
+
         <h2>💡 Recommandations &amp; estimation budgétaire</h2>
         <p>Pour chaque problème détecté (eau calcaire, chlore, polluants), des recommandations personnalisées et impartiales sont générées avec une estimation budgétaire par palier technologique (CAPEX/OPEX) :</p>
 

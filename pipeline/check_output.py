@@ -55,7 +55,8 @@ def resume(output_dir: str) -> str:
     communes_dir = os.path.join(output_dir, "communes")
     classes = {"boisson": Counter(), "cosmetique": Counter()}
     recos, motifs = Counter(), Counter()
-    n = vetos = localisees = ecart_reseaux = 0
+    n = vetos = localisees = ecart_reseaux = nb_en_vigilance = 0
+    vigilances = Counter()
     nb_reseaux = Counter()
     temoins = {}
     for nom in os.listdir(communes_dir):
@@ -75,6 +76,9 @@ def resume(output_dir: str) -> str:
         )
         vetos += bool(scores["boisson"]["veto_sanitaire"])
         localisees += bool(fiche.get("alertes_localisees"))
+        for v in fiche.get("vigilance", []):
+            vigilances[v["parametre"]] += 1
+        nb_en_vigilance += bool(fiche.get("vigilance"))
         for m in (fiche.get("diagnostic_sanitaire") or {}).get("motifs", []):
             motifs[m["parametre"]] += 1
         for r in fiche.get("recommandations", []):
@@ -94,6 +98,8 @@ def resume(output_dir: str) -> str:
         f"{k}{'+' if k == 5 else ''}: {nb_reseaux[k]}" for k in sorted(nb_reseaux))
         + f"  |  communes dont un réseau secondaire s'écarte de >= 20 points (boisson) : {ecart_reseaux}")
     lignes.append("Motifs de veto : " + ", ".join(f"{k} {v}" for k, v in motifs.most_common()))
+    lignes.append(f"Communes en vigilance : {nb_en_vigilance} ({100 * nb_en_vigilance / n:.1f}%) — "
+                  + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in vigilances.most_common()))
     lignes.append("Recommandations : " + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in recos.most_common()))
     for code, nom in COMMUNES_TEMOINS.items():
         if code in temoins:
@@ -107,6 +113,12 @@ if __name__ == "__main__":
     anomalies = verifier(dossier)
     if not anomalies:
         print(resume(dossier))
+        from datetime import date
+        from pipeline.precaution import polluants_a_revoir
+        a_revoir = polluants_a_revoir(date.today())
+        if a_revoir:
+            print("::warning::Veille scientifique à faire ou à refaire (docs/veille-scientifique.md) : "
+                  + ", ".join(a_revoir))
     for a in anomalies:
         print(f"::error::Données non publiables — {a}")
     sys.exit(1 if anomalies else 0)

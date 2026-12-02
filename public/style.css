@@ -87,6 +87,13 @@ main { position: relative; flex: 1; display: flex; }
 .reseaux-note { margin: 4px 0 0; font-size: 0.75rem; color: #555; }
 .veto-motifs { margin: 4px 0; padding-left: 18px; font-size: 0.85rem; color: #c0392b; }
 .veto-source { margin: 2px 0 6px; font-size: 0.75rem; color: #555; }
+.vigilance { border-left: 4px solid #2d7dd2; background: #eef5fc; padding: 8px 12px; margin: 10px 0; font-size: 0.85rem; }
+.vigilance h3 { margin: 0 0 4px; font-size: 0.95rem; }
+.vigilance p { margin: 4px 0; }
+.vigilance ul { margin: 6px 0; padding-left: 18px; }
+.vigilance li { margin-bottom: 6px; }
+.table-veille { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.table-veille th, .table-veille td { border: 1px solid #ddd; padding: 6px; vertical-align: top; text-align: left; }
 .alerte-localisee { border-left: 4px solid #f2994a; background: #fff6ec; padding: 8px 12px; margin: 10px 0; font-size: 0.85rem; }
 .alerte-localisee h3 { margin: 0 0 4px; font-size: 0.95rem; }
 .alerte-localisee p { margin: 4px 0; }

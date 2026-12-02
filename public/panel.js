@@ -71,6 +71,25 @@ export function alertesLocaliseesHtml(alertes) {
     </div>`;
 }
 
+// Vigilance : eau conforme, mais au-dessus d'un repère de précaution tiré de
+// la littérature scientifique (voir la page méthodologie).
+export function vigilanceHtml(vigilances) {
+  if (!vigilances || vigilances.length === 0) return '';
+  const items = vigilances.map((v) => {
+    const source = v.source && v.source.url
+      ? ` <a href="${echapperHtml(v.source.url)}" target="_blank" rel="noopener">${echapperHtml(v.source.reference)}</a>`
+      : '';
+    return `<li><strong>${echapperHtml(v.message)}</strong><br>${echapperHtml(v.constat)}${source}</li>`;
+  }).join('');
+  return `
+    <div class="vigilance">
+      <h3>🔎 Vigilance (principe de précaution)</h3>
+      <p>Ces paramètres ne déclenchent pas d'alerte réglementaire, mais des études publiées rapportent des effets à ces niveaux. Ce n'est pas une alerte sanitaire.</p>
+      <ul>${items}</ul>
+      <p><a href="methodologie.html#veille">Comment ces repères sont choisis</a></p>
+    </div>`;
+}
+
 function sectionRecommandations(titre, items) {
   if (!items || items.length === 0) return '';
   const html = items.map((r) => {
@@ -144,6 +163,7 @@ function rendreFiche(nom, codeInsee, fiche, codeReseau) {
     : `
     ${alertesLocaliseesHtml(donnees.alertes_localisees)}
     ${jaugeHtml('🥤 Boisson & Santé', donnees.scores.boisson.score, donnees.scores.boisson.sous_scores, donnees.scores.boisson.veto_sanitaire, donnees.diagnostic_sanitaire)}
+    ${vigilanceHtml(donnees.vigilance)}
     ${jaugeHtml('🧴 Cosmétique & Lavage', donnees.scores.cosmetique.score, donnees.scores.cosmetique.sous_scores, false)}
     ${recommandationsHtml(donnees.recommandations)}`;
   contenu.innerHTML = `${entete}${selecteurReseauxHtml(fiche, selection)}${corps}`;

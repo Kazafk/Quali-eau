@@ -1,0 +1,121 @@
+"""Niveau « vigilance » : repères de précaution tirés de la littérature."""
+from datetime import date
+
+import pytest
+
+from pipeline.compute_scores import calculer_fiche_commune
+from pipeline.models import Mesure
+from pipeline.precaution import (
+    PAR_ID, REFERENTIEL, evaluer_vigilance, note_precaution, polluants_a_revoir, referentiel_public,
+)
+
+DATE_REF = date(2026, 12, 1)
+
+
+def _mesures(valeur, n=5):
+    return [Mesure(valeur=valeur, sous_lq=False, date_prelevement=date(2026, 11, 1)) for _ in range(n)]
+
+
+def test_note_precaution_100_au_repere_60_au_plafond_lineaire_entre_les_deux():
+    assert note_precaution(4.0, 4.0, 50.0) == 100.0
+    assert note_precaution(27.0, 4.0, 50.0) == 80.0
+    assert note_precaution(50.0, 4.0, 50.0) == 60.0
+    assert note_precaution(80.0, 4.0, 50.0) == 60.0  # au-delà : les barèmes réglementaires prennent le relais
+
+
+def test_valeur_sous_le_repere_ni_vigilance_ni_penalite():
+    vigilances, note = evaluer_vigilance({"nitrates": 3.0, "arsenic": 2.0})
+    assert vigilances == [] and note == 100.0
+
+
+def test_aucun_polluant_a_repere_mesure_pas_de_note():
+    assert evaluer_vigilance({}) == ([], None)
+
+
+def test_vigilance_porte_message_constat_et_source():
+    vigilances, note = evaluer_vigilance({"arsenic": 7.5})
+    assert note == 80.0
+    v = vigilances[0]
+    assert v["message"] == ("Arsenic : 7,5 µg/L en moyenne — conforme à la limite de 10 µg/L, "
+                            "mais au-dessus du repère de précaution de 5 µg/L.")
+    assert v["source"]["url"].startswith("https://doi.org/10.")
+    assert v["constat"] == PAR_ID["arsenic"]["constat"]
+
+
+def test_cadmium_toute_valeur_quantifiee_est_signalee():
+    vigilances, _ = evaluer_vigilance({"cadmium": 0.4})
+    assert "toute valeur quantifiée est signalée" in vigilances[0]["message"]
+    assert evaluer_vigilance({"cadmium": 0.0})[0] == []
+
+
+def test_manganese_sans_limite_sanitaire_reglementaire():
+    vigilances, note = evaluer_vigilance({"manganese": 117.0})
+    assert note == 80.0
+    assert "il n'existe pas de limite sanitaire réglementaire" in vigilances[0]["message"]
+
+
+def test_r471811_au_dessus_de_la_valeur_indicative_reste_une_vigilance():
+    vigilances, note = evaluer_vigilance({"chlorothalonil_r471811": 1.5})
+    assert note == 60.0
+    assert "au-dessus de la valeur indicative de 0,9 µg/L" in vigilances[0]["message"]
+
+
+def test_polluant_deja_en_alerte_n_est_pas_repete_en_vigilance():
+    vigilances, note = evaluer_vigilance({"nitrates": 62.0}, codes_en_alerte={"1340"})
+    assert vigilances == [] and note == 60.0
+
+
+def test_fiche_conforme_mais_en_vigilance_score_abaisse_sans_veto():
+    # Nitrates à 27 mg/L : conforme (< 50), mais au-dessus du repère de 4 mg/L.
+    fiche = calculer_fiche_commune("99999", {"1340": _mesures(27.0)}, [], DATE_REF)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
+    assert fiche["diagnostic_sanitaire"]["motifs"] == []
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 80
+    assert [v["id"] for v in fiche["vigilance"]] == ["nitrates"]
+
+
+def test_fiche_en_alerte_nitrates_un_seul_signal():
+    fiche = calculer_fiche_commune("99999", {"1340": _mesures(62.0)}, [], DATE_REF)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is True
+    assert fiche["vigilance"] == []
+
+
+def test_fiche_manganese_devient_un_parametre_de_sante():
+    fiche = calculer_fiche_commune("99999", {"1394": _mesures(117.0)}, [], DATE_REF)
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 80
+    assert [v["id"] for v in fiche["vigilance"]] == ["manganese"]
+
+
+def test_fiche_tout_sous_les_reperes_score_inchange():
+    fiche = calculer_fiche_commune(
+        "99999", {"1340": _mesures(3.0), "1369": _mesures(2.0), "8847": _mesures(0.002)}, [], DATE_REF)
+    assert fiche["vigilance"] == []
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 100
+
+
+@pytest.mark.parametrize("polluant", REFERENTIEL, ids=lambda p: p["id"])
+def test_referentiel_coherent(polluant):
+    assert polluant["statut"] in {"recherche_plus_severe", "aligne", "non_examine"}
+    if polluant["statut"] == "recherche_plus_severe":
+        # Un repère appliqué doit être sourcé, daté, et plus strict que la limite.
+        assert polluant["repere_precaution"] is not None and polluant["plafond"] > polluant["repere_precaution"]
+        assert polluant["sources"] and polluant["date_revue"]
+        if polluant["limite_reglementaire"] is not None:
+            assert polluant["repere_precaution"] < polluant["limite_reglementaire"]
+    if polluant["statut"] == "non_examine":
+        assert polluant["repere_precaution"] is None and polluant["date_revue"] is None
+    for source in polluant["sources"]:
+        assert source["doi"].startswith("10.") and source["reference"]
+
+
+def test_polluants_a_revoir_signale_les_non_examines_et_les_revues_de_plus_d_un_an():
+    assert "Nitrites (jamais examiné)" in polluants_a_revoir(date(2026, 12, 2))
+    assert not any(p.startswith("Nitrates") for p in polluants_a_revoir(date(2026, 12, 2)))
+    assert "Nitrates (revue du 2026-12-02)" in polluants_a_revoir(date(2028, 1, 1))
+
+
+def test_referentiel_public_expose_les_liens_doi():
+    ref = referentiel_public()
+    nitrates = next(p for p in ref["polluants"] if p["id"] == "nitrates")
+    assert nitrates["sources"][0]["url"] == "https://doi.org/10.1002/ijc.31306"
+    assert "précaution" in ref["principe"]
