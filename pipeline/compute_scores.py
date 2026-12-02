@@ -109,10 +109,14 @@ METAUX_LQ = {
 CODE_THM = "2036"
 LIMITE_QUALITE_THM = 100.0  # µg/L, limite réglementaire
 
+# Bromates, µg/L. Code et limite vérifiés sur les fichiers DIS 2025 et 2026.
+CODE_BROMATES = "1751"
+LIMITE_QUALITE_BROMATES = 10.0  # µg/L, limite réglementaire
+
 CODES_CONSOMMES = set(PESTICIDE_CODES) | set(METABOLITES_NON_PERTINENTS) | set(METAUX_LQ) | {
     "6276", "8847", "1340", "1339", "1337", "1338", "1398", "1295",
     "1345", "1399", "1302", "1392", "1393", "1394",
-    CODE_THM,
+    CODE_THM, CODE_BROMATES,
 }
 
 # Plomb : un dépassement isolé ne déclenche pas de veto communal. Le plomb
@@ -191,7 +195,8 @@ def _fr(valeur: float) -> str:
 def construire_diagnostic_sanitaire(*, bact_actif: bool, nitrates: float, nitrites: float,
                                      pb: float, as_: float, cd: float,
                                      pesticide_molecule_max: float, pesticide_molecule_code: str | None,
-                                     pesticide_total: float, pfas: float, thm: float = 0.0) -> dict:
+                                     pesticide_total: float, pfas: float, thm: float = 0.0,
+                                     bromates: float = 0.0) -> dict:
     """Décompose le veto sanitaire en motifs lisibles (spec « diagnostic
     transparent »). Reprend une à une les conditions de `veto_sanitaire`
     (mêmes seuils, mêmes comparaisons strictes) : `veto_actif` est donc
@@ -232,6 +237,8 @@ def construire_diagnostic_sanitaire(*, bact_actif: bool, nitrates: float, nitrit
         ajouter("PFAS (somme de 20 substances)", "8847", pfas, "µg/L", 0.1)
     if thm > LIMITE_QUALITE_THM:
         ajouter("Trihalométhanes (4 substances)", CODE_THM, thm, "µg/L", LIMITE_QUALITE_THM)
+    if bromates > LIMITE_QUALITE_BROMATES:
+        ajouter("Bromates", CODE_BROMATES, bromates, "µg/L", LIMITE_QUALITE_BROMATES)
     return {"veto_actif": bool(motifs), "motifs": motifs}
 
 
@@ -379,6 +386,10 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
     thm = valeurs_precaution.get("trihalomethanes") or 0.0
     if thm > LIMITE_QUALITE_THM:
         composantes_securite.append(50.0 * LIMITE_QUALITE_THM / thm)
+    bromates, bromates_dispo = _valeur_disponible(mesures_par_parametre, CODE_BROMATES, fenetre, date_reference)
+    bromates = bromates if bromates_dispo else 0.0
+    if bromates > LIMITE_QUALITE_BROMATES:
+        composantes_securite.append(50.0 * LIMITE_QUALITE_BROMATES / bromates)
     _, p_precaution = evaluer_vigilance(valeurs_precaution)
     if p_precaution is not None:
         composantes_securite.append(p_precaution)
@@ -414,14 +425,14 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         pb=valeurs_metaux.get("1382", 0.0), as_=valeurs_metaux.get("1369", 0.0),
         cd=valeurs_metaux.get("1388", 0.0),
         pesticide_molecule_max=pesticide_molecule_max or 0.0, pesticide_total=pesticide_total or 0.0,
-        pfas=pfas_total or 0.0, thm=thm,
+        pfas=pfas_total or 0.0, thm=thm, bromates=bromates,
     )
     diagnostic_sanitaire = construire_diagnostic_sanitaire(
         bact_actif=bact_actif, nitrates=nitrates or 0.0, nitrites=nitrites or 0.0,
         pb=valeurs_metaux.get("1382", 0.0), as_=valeurs_metaux.get("1369", 0.0),
         cd=valeurs_metaux.get("1388", 0.0),
         pesticide_molecule_max=pesticide_molecule_max or 0.0, pesticide_molecule_code=pesticide_molecule_code,
-        pesticide_total=pesticide_total or 0.0, pfas=pfas_total or 0.0, thm=thm,
+        pesticide_total=pesticide_total or 0.0, pfas=pfas_total or 0.0, thm=thm, bromates=bromates,
     )
     vigilance, _ = evaluer_vigilance(
         valeurs_precaution, codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},

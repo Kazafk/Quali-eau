@@ -211,3 +211,19 @@ def test_thm_sous_le_repere_aucun_effet():
     fiche = calculer_fiche_commune("99999", {"2036": _mesures(12.0)}, [], DATE_REF)
     assert fiche["vigilance"] == []
     assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 100
+
+
+def test_bromates_au_dessus_de_la_limite_alerte_avec_motif():
+    fiche = calculer_fiche_commune("99999", {"1751": _mesures(12.5)}, [], DATE_REF)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is True
+    assert fiche["diagnostic_sanitaire"]["motifs"][0]["message"] == (
+        "Bromates : 12,5 µg/L en moyenne sur la période, pour une limite de 10 µg/L.")
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 40  # 50 × 10 / 12,5
+
+
+def test_bromates_sous_la_limite_ni_alerte_ni_vigilance():
+    # Pas de repère de précaution appliqué pour l'instant (statut « a_surveiller »).
+    fiche = calculer_fiche_commune("99999", {"1751": _mesures(6.0), "1340": _mesures(2.0)}, [], DATE_REF)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
+    assert fiche["vigilance"] == []
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 100

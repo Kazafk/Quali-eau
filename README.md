@@ -82,6 +82,7 @@ Sont concernés par le veto :
 - Non-conformité bactériologique active (ex. *E. coli*, Entérocoques)
 - Nitrates > 50 mg/L ou Nitrites > 0,1 mg/L
 - Trihalométhanes (sous-produits du chlore) > 100 µg/L
+- Bromates > 10 µg/L
 - Métaux lourds hors normes (Plomb > 10 µg/L, Arsenic > 10 µg/L, Cadmium > 5 µg/L) — un dépassement de plomb sur un seul prélèvement est signalé sur la fiche (date, réseau) sans plafonner le score ; le veto s'applique à partir de deux dépassements
 - Dépassement de pesticides (molécule ou métabolite pertinent > 0,1 µg/L, ou total > 0,5 µg/L) — les métabolites classés *non pertinents* par l'Anses (chlorothalonil R471811, métazachlore ESA et OXA) sont évalués par rapport à leur valeur indicative de 0,9 µg/L et ne déclenchent pas le veto
 - Dépassement de PFAS (somme des 20 PFAS > 0,1 µg/L)

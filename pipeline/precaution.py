@@ -172,6 +172,19 @@ REFERENTIEL += [
         ],
     },
     {
+        "id": "bromates", "code_sandre": "1751", "nom": "Bromates", "unite": "µg/L",
+        "limite_reglementaire": 10.0, "repere_precaution": None, "plafond": None,
+        "statut": "a_surveiller", "date_revue": "2026-12-02",
+        "constat": "Paramètre suivi : alerte au-delà de la limite réglementaire de 10 µg/L. "
+                   "Constat de la revue de littérature à compléter ; aucun repère de précaution n'est "
+                   "appliqué pour l'instant.",
+        "sources": [
+            {"reference": "Röhl et al., 2022, Archives of Toxicology", "doi": "10.1007/s00204-022-03255-9"},
+            {"reference": "Fawell & Walker, 2006, Toxicology", "doi": "10.1016/j.tox.2005.12.019"},
+            {"reference": "Bull & Cotruvo, 2014, Ozone: Science & Engineering", "doi": "10.1080/01919512.2014.941762"},
+        ],
+    },
+    {
         "id": "chlore", "code_sandre": "1398, 1399", "nom": "Chlore libre et total", "unite": "mg/L",
         "limite_reglementaire": None, "repere_precaution": None, "plafond": None,
         "statut": "a_surveiller", "date_revue": "2026-12-02",
