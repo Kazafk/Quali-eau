@@ -22,6 +22,8 @@ DELAI_REVUE_JOURS = 365
 # statut :
 #   "recherche_plus_severe"  -> repère de précaution appliqué (vigilance + score)
 #   "aligne"                 -> la réglementation est au moins aussi stricte que la littérature
+#   "a_surveiller"           -> signal dans la littérature, mais pas de seuil exploitable
+#                               (ou paramètre pas encore suivi) : aucun effet sur le score
 #   "non_examine"            -> pas encore passé en revue
 #
 # `plafond` : valeur à laquelle la note de précaution atteint son plancher (60).
@@ -138,22 +140,142 @@ REFERENTIEL = [
             {"reference": "Tian et al., 2025, Environmental Health", "doi": "10.1186/s12940-025-01166-7"},
         ],
     },
-] + [
-    {"id": ident, "code_sandre": code, "nom": nom, "unite": unite, "limite_reglementaire": limite,
-     "repere_precaution": None, "plafond": None, "statut": "non_examine", "date_revue": None,
-     "constat": "Pas encore passé en revue.", "sources": []}
-    for ident, code, nom, unite, limite in [
-        ("nitrites", "1339", "Nitrites", "mg/L", 0.1),
-        ("nickel", "1386", "Nickel", "µg/L", 20.0),
-        ("cuivre", "1392", "Cuivre", "mg/L", None),
-        ("fer", "1393", "Fer", "µg/L", None),
-        ("chlorures", "1337", "Chlorures", "mg/L", None),
-        ("sulfates", "1338", "Sulfates", "mg/L", None),
-        ("chlore", "1398, 1399", "Chlore libre et total", "mg/L", None),
-        ("turbidite", "1295", "Turbidité", "NFU", None),
-        ("ph", "1302", "pH", "", None),
-        ("bacteriologie", "—", "Bactériologie", "", None),
-    ]
+]
+
+# Revue du 2026-12-02 des dix paramètres restants (une requête par polluant).
+REFERENTIEL += [
+    {
+        "id": "turbidite", "code_sandre": "1295", "nom": "Turbidité", "unite": "NFU",
+        "limite_reglementaire": 2.0, "repere_precaution": 0.5, "plafond": 2.0,
+        "statut": "recherche_plus_severe", "date_revue": "2026-12-02",
+        "constat": "La turbidité de l'eau distribuée est associée aux gastro-entérites dans 11 villes "
+                   "sur 17 étudiées, y compris pour des eaux filtrées et conformes ; l'association est plus "
+                   "forte aux turbidités élevées, mais elle n'est pas retrouvée partout. La littérature ne "
+                   "fixe pas de seuil : le repère est la référence de qualité la plus stricte en usage "
+                   "(0,5 NFU en sortie de traitement), la limite étant de 2 NFU au robinet.",
+        "sources": [
+            {"reference": "Beaudeau, 2018, Int. J. Environ. Res. Public Health", "doi": "10.3390/ijerph15050867"},
+            {"reference": "De Roos et al., 2017, Environmental Health Perspectives", "doi": "10.1289/ehp1090"},
+            {"reference": "Tinker et al., 2008, J. Expo. Sci. Environ. Epidemiol. (pas d'association pour l'eau filtrée)", "doi": "10.1038/jes.2008.68"},
+        ],
+    },
+    {
+        "id": "trihalomethanes", "code_sandre": "—", "nom": "Trihalométhanes (sous-produits du chlore)", "unite": "µg/L",
+        "limite_reglementaire": 100.0, "repere_precaution": None, "plafond": None,
+        "statut": "a_surveiller", "date_revue": "2026-12-02",
+        "constat": "Sur-risque de cancer de la vessie rapporté au-dessus de 41 µg/L, sous la limite "
+                   "européenne ; aucun lien sous 20 µg/L dans une cohorte suédoise. Repère envisagé : 20 µg/L. "
+                   "Paramètre pas encore suivi par le pipeline.",
+        "sources": [
+            {"reference": "Helte et al., 2025, Environmental Health Perspectives", "doi": "10.1289/ehp14505"},
+            {"reference": "Helte et al., 2021, ISEE Conference Abstracts", "doi": "10.1289/isee.2021.o-to-077"},
+        ],
+    },
+    {
+        "id": "chlore", "code_sandre": "1398, 1399", "nom": "Chlore libre et total", "unite": "mg/L",
+        "limite_reglementaire": None, "repere_precaution": None, "plafond": None,
+        "statut": "a_surveiller", "date_revue": "2026-12-02",
+        "constat": "Un essai randomisé chez 197 nourrissons trouve que l'eau chlorée enrichit les fonctions "
+                   "de résistance aux antibiotiques du microbiote intestinal, sans en changer la composition "
+                   "d'ensemble. Signal récent, sans seuil exploitable ; la chloration reste indispensable.",
+        "sources": [
+            {"reference": "Parkin et al., 2026, Communications Medicine", "doi": "10.1038/s43856-026-01626-2"},
+            {"reference": "Chen et al., 2026, Journal of Hazardous Materials", "doi": "10.1016/j.jhazmat.2026.141965"},
+        ],
+    },
+    {
+        "id": "chlorures", "code_sandre": "1337", "nom": "Chlorures", "unite": "mg/L",
+        "limite_reglementaire": 250.0, "repere_precaution": None, "plafond": None,
+        "statut": "a_surveiller", "date_revue": "2026-12-02",
+        "constat": "La salinité de l'eau (chlorure de sodium) est associée à une pression artérielle plus "
+                   "élevée dans environ la moitié des études. C'est le sodium, non mesuré ici, qui est en "
+                   "cause : pas de seuil exploitable sur les chlorures.",
+        "sources": [
+            {"reference": "Xeni et al., 2023, Environmental Research: Health", "doi": "10.1088/2752-5309/ace076"},
+            {"reference": "Rosinger et al., 2025, Hypertension", "doi": "10.1161/hypertensionaha.125.24751"},
+        ],
+    },
+    {
+        "id": "bacteriologie", "code_sandre": "—", "nom": "Bactériologie", "unite": "",
+        "limite_reglementaire": None, "repere_precaution": None, "plafond": None,
+        "statut": "a_surveiller", "date_revue": "2026-12-02",
+        "constat": "Les bactéries indicatrices (E. coli, entérocoques) prédisent mal la présence de virus "
+                   "et de protozoaires : des pathogènes sont détectés dans des eaux conformes. Pas de seuil "
+                   "exploitable avec les données du contrôle sanitaire ; la vigilance sur la turbidité "
+                   "compense en partie.",
+        "sources": [
+            {"reference": "Richiardi et al., 2023, Water", "doi": "10.3390/w15162964"},
+            {"reference": "Salvador et al., 2020, Water", "doi": "10.3390/w12102824"},
+        ],
+    },
+    {
+        "id": "nitrites", "code_sandre": "1339", "nom": "Nitrites", "unite": "mg/L",
+        "limite_reglementaire": 0.5, "repere_precaution": None, "plafond": None,
+        "statut": "aligne", "date_revue": "2026-12-02",
+        "constat": "Très peu d'études portent sur les nitrites de l'eau eux-mêmes (4 sur 59 dans une "
+                   "méta-analyse). Le site alerte déjà dès 0,1 mg/L (limite en sortie de traitement), soit "
+                   "plus bas que la limite au robinet de 0,5 mg/L et que la valeur guide de l'OMS (3 mg/L).",
+        "sources": [
+            {"reference": "Picetti et al., 2022, Environmental Research", "doi": "10.1016/j.envres.2022.112988"},
+            {"reference": "Christensen et al., 2025, J. Toxicol. Environ. Health B", "doi": "10.1080/10937404.2025.2559344"},
+        ],
+    },
+    {
+        "id": "nickel", "code_sandre": "1386", "nom": "Nickel", "unite": "µg/L",
+        "limite_reglementaire": 20.0, "repere_precaution": None, "plafond": None,
+        "statut": "aligne", "date_revue": "2026-12-02",
+        "constat": "L'EFSA fixe une dose journalière tolérable de 13 µg/kg ; à 20 µg/L, l'eau en apporte "
+                   "une faible part. Réserve : les personnes sensibilisées au nickel peuvent réagir à de "
+                   "faibles doses prises à jeun.",
+        "sources": [
+            {"reference": "EFSA CONTAM Panel, 2020, EFSA Journal", "doi": "10.2903/j.efsa.2020.6268"},
+            {"reference": "Haber et al., 2017, Regulatory Toxicology and Pharmacology", "doi": "10.1016/j.yrtph.2017.03.011"},
+        ],
+    },
+    {
+        "id": "cuivre", "code_sandre": "1392", "nom": "Cuivre", "unite": "mg/L",
+        "limite_reglementaire": 2.0, "repere_precaution": None, "plafond": None,
+        "statut": "aligne", "date_revue": "2026-12-02",
+        "constat": "Un essai randomisé chez le nourrisson ne trouve aucun effet indésirable à 2 mg/L ; "
+                   "les troubles digestifs apparaissent au-delà de 3 mg/L chez l'adulte.",
+        "sources": [
+            {"reference": "Olivares et al., 1998, J. Pediatr. Gastroenterol. Nutr.", "doi": "10.1002/j.1536-4801.1998.tb00768.x"},
+            {"reference": "Taylor et al., 2019, Environmental Management", "doi": "10.1007/s00267-019-01234-y"},
+        ],
+    },
+    {
+        "id": "fer", "code_sandre": "1393", "nom": "Fer", "unite": "µg/L",
+        "limite_reglementaire": 200.0, "repere_precaution": None, "plafond": None,
+        "statut": "aligne", "date_revue": "2026-12-02",
+        "constat": "La référence de 200 µg/L est d'abord esthétique. Les études rapportant des effets "
+                   "portent sur des teneurs bien plus élevées ou sont de faible qualité ; une revue russe "
+                   "recommande de ne pas dépasser 300 µg/L.",
+        "sources": [
+            {"reference": "Egorova & Kanatnikova, 2020, Hygiene and Sanitation", "doi": "10.47470/0016-9900-2020-99-5-504-508"},
+            {"reference": "Browning et al., 2025, PLOS Water", "doi": "10.1371/journal.pwat.0000234"},
+        ],
+    },
+    {
+        "id": "sulfates", "code_sandre": "1338", "nom": "Sulfates", "unite": "mg/L",
+        "limite_reglementaire": 250.0, "repere_precaution": None, "plafond": None,
+        "statut": "aligne", "date_revue": "2026-12-02",
+        "constat": "Effet laxatif rapporté à des teneurs élevées, sans seuil établi ; rien sous la "
+                   "référence de 250 mg/L.",
+        "sources": [
+            {"reference": "Backer, 2000, Critical Reviews in Clinical Laboratory Sciences", "doi": "10.1080/10408360091174259"},
+        ],
+    },
+    {
+        "id": "ph", "code_sandre": "1302", "nom": "pH", "unite": "",
+        "limite_reglementaire": None, "repere_precaution": None, "plafond": None,
+        "statut": "aligne", "date_revue": "2026-12-02",
+        "constat": "Pas d'effet sanitaire direct dans la plage 6,5 – 9. Un pH bas accroît la libération "
+                   "de plomb et de cuivre par les canalisations : ce risque est suivi par ces métaux.",
+        "sources": [
+            {"reference": "Ng & Lin, 2015, Environmental Chemistry", "doi": "10.1071/en15156"},
+            {"reference": "Hsu et al., 2024, Environmental Pollution", "doi": "10.1016/j.envpol.2024.124154"},
+        ],
+    },
 ]
 
 PAR_ID = {p["id"]: p for p in REFERENTIEL}

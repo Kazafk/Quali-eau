@@ -98,7 +98,7 @@
           fetch('data/referentiel_polluants.json').then((r) => r.json()).then((ref) => {
             const e = (t) => String(t ?? '—').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
             const n = (v, u) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')} ${e(u)}`);
-            const statuts = {recherche_plus_severe: 'Recherche plus sévère', aligne: 'Alignée', non_examine: 'Non examiné'};
+            const statuts = {recherche_plus_severe: 'Recherche plus sévère', aligne: 'Alignée', a_surveiller: 'Signal à surveiller', non_examine: 'Non examiné'};
             const lignes = ref.polluants.map((p) => `<tr>
               <td>${e(p.nom)}</td><td>${n(p.limite_reglementaire, p.unite)}</td>
               <td>${p.repere_precaution === 0 ? 'Toute valeur quantifiée' : n(p.repere_precaution, p.unite)}</td>
