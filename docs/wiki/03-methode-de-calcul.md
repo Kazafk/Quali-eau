@@ -1,0 +1,91 @@
+# 3. Méthode de calcul
+
+[← Accueil](README.md)
+
+Version en vigueur au 2 décembre 2026. La version grand public est la [page méthodologie du site](https://kazafk.github.io/Quali-eau/methodologie.html). `SPECIFICATION.md` décrit la conception d'origine et n'est plus alignée sur plusieurs points ; cette page fait foi avec le code.
+
+## 1. Du prélèvement à la valeur
+
+1. **Par réseau.** Chaque réseau de distribution est noté avec tous les prélèvements qui lui sont rattachés.
+2. **Fenêtre.** 365 jours si le réseau compte au moins 4 dates de prélèvement sur 12 mois, sinon 730 jours.
+3. **Moyenne pondérée.** Chaque mesure pèse `e^(−λ·âge)`, avec une demi-vie de 180 jours. Une mesure sous la limite de quantification compte pour 0.
+4. **Par commune.** La commune reçoit les réseaux que lui attribue `DIS_COM_UDI`. Le **réseau principal** est celui qui a des données et le plus de prélèvements sur 12 mois ; c'est lui que colore la carte. À défaut de données sur ces réseaux, on retient les réseaux prélevés sur place.
+
+## 2. Score Boisson & Santé
+
+`Boisson = 0,55 × Sécurité + 0,25 × Minéraux + 0,20 × Goût`, plafonné au score de sécurité en cas d'alerte sanitaire.
+
+### Sécurité = le plus bas des éléments suivants
+
+| Élément | Barème |
+|---|---|
+| Bactériologie | 100 si le dernier prélèvement est conforme ; 50 si une non-conformité a été résolue ; 0 sinon |
+| Pesticides | 100 sous 0,05 µg/L ; de 100 à 70 jusqu'à 0,5 µg/L de total ; au-delà d'une limite, `50 × limite / valeur` |
+| PFAS | 100 sous 0,02 µg/L ; de 90 à 60 jusqu'à 0,1 µg/L ; au-delà, au plus 30 |
+| Métaux (plomb, arsenic, cadmium, nickel) | 100 jusqu'à la limite ; au-delà `70 × limite / valeur` |
+| Nitrates et nitrites | 100 jusqu'à la limite ; au-delà `50 × limite / valeur` |
+| Trihalométhanes, bromates | Au-delà de la limite, `50 × limite / valeur` |
+| **Note de précaution** | Pour chaque polluant à repère : 100 jusqu'au repère, puis baisse linéaire jusqu'à 60 à la limite réglementaire |
+
+### Minéraux
+
+`0,70 × nitrates + 0,15 × chlorures + 0,15 × sulfates`. Les nitrates valent 100 sous 10 mg/L, 85 sous 25, 65 sous 40, 40 jusqu'à 50, puis 0. Ils pèsent donc deux fois dans le score : ici et dans la sécurité.
+
+### Goût
+
+`0,60 × chlore libre + 0,40 × turbidité`, par paliers.
+
+## 3. Alerte sanitaire
+
+Dépassement d'une limite réglementaire, sur la moyenne pondérée. Elle plafonne le score et s'affiche avec son motif.
+
+| Paramètre | Seuil d'alerte |
+|---|---|
+| Bactériologie | Dernier prélèvement non conforme, non résolu |
+| Nitrates | > 50 mg/L |
+| Nitrites | > 0,1 mg/L (plus strict que la limite au robinet de 0,5 mg/L) |
+| Plomb, arsenic | > 10 µg/L |
+| Cadmium | > 5 µg/L |
+| Pesticide ou métabolite pertinent | > 0,1 µg/L par molécule |
+| Total des pesticides | > 0,5 µg/L |
+| PFAS (somme de 20) | > 0,1 µg/L |
+| Trihalométhanes | > 100 µg/L |
+| Bromates | > 10 µg/L |
+
+**Exception plomb.** Un seul dépassement de plomb sur la période ne déclenche pas l'alerte : il est sorti du calcul et affiché comme **alerte localisée** (valeur, date, réseau). À partir de deux dépassements, l'alerte s'applique.
+
+**Métabolites non pertinents** (chlorothalonil R471811, métazachlore ESA et OXA) : évalués par rapport à leur valeur indicative de 0,9 µg/L, jamais d'alerte.
+
+## 4. Vigilance (principe de précaution)
+
+Eau conforme, mais au-dessus d'un repère tiré de la littérature. Elle abaisse le score de sécurité sans déclencher d'alerte. Les repères et leurs sources sont dans le [référentiel](04-referentiel-polluants.md).
+
+- **Simple** : au-dessus du repère. Repliée sur la fiche.
+- **Renforcée** : au moins à mi-chemin entre le repère et la limite. Détaillée sur la fiche avec son constat et sa source.
+
+Un polluant déjà en alerte n'est pas répété en vigilance. Un statut « signal à surveiller » n'a aucun effet sur le score.
+
+## 5. Score Cosmétique & Lavage
+
+`0,45 × dureté + 0,25 × chlore total + 0,15 × pH + 0,15 × dépôts métalliques` (le plus bas de cuivre, fer, manganèse). La dureté vaut 100 entre 8 et 15 °f, puis baisse.
+
+## 6. Recommandations
+
+| Recommandation | Déclenchement |
+|---|---|
+| Alerte bactériologique | Non-conformité active |
+| Filtration | Total pesticides > 0,05 µg/L, molécule > 0,1 µg/L ou PFAS > 0,02 µg/L |
+| Précaution nourrissons | Nitrates > 25 mg/L ; devis d'osmoseur seulement au-delà de 40 mg/L |
+| Alerte nitrites | > 0,1 mg/L |
+| Adoucisseur | Dureté > 25 °f, avec le conseil de garder un robinet non adouci pour la boisson |
+| Pommeau filtrant | Chlore total > 0,50 mg/L |
+| Carafe (laisser reposer) | Chlore libre > 0,30 mg/L |
+| Traces métalliques | Fer > 200 µg/L ou cuivre > 0,5 mg/L |
+
+## 7. Classes
+
+A : 80 à 100 · B : 60 à 79 · C : 40 à 59 · D : 20 à 39 · E : 0 à 19.
+
+## 8. Données partielles
+
+Un sous-score absent est ignoré et les poids restants sont renormalisés. La fiche porte `donnees_partielles`. Une commune sans aucune mesure exploitable est « indisponible ».
