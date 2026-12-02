@@ -88,6 +88,9 @@ main { position: relative; flex: 1; display: flex; }
 .veto-motifs { margin: 4px 0; padding-left: 18px; font-size: 0.85rem; color: #c0392b; }
 .veto-source { margin: 2px 0 6px; font-size: 0.75rem; color: #555; }
 .vigilance { border-left: 4px solid #2d7dd2; background: #eef5fc; padding: 8px 12px; margin: 10px 0; font-size: 0.85rem; }
+.vigilance-legere { border-left-color: #a9c7e8; background: #f6f9fd; }
+.vigilance-simple { margin: 6px 0; }
+.vigilance-simple summary { cursor: pointer; }
 .vigilance h3 { margin: 0 0 4px; font-size: 0.95rem; }
 .vigilance p { margin: 4px 0; }
 .vigilance ul { margin: 6px 0; padding-left: 18px; }

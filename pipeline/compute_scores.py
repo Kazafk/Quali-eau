@@ -104,9 +104,15 @@ METAUX_LQ = {
 # l'accumulation évite de charger ~200 codes jamais utilisés en mémoire
 # pour chaque commune (limitation mémoire notée lors de la revue finale
 # du plan précédent).
+# Trihalométhanes (4 substances) : sous-produits de la chloration, µg/L.
+# Code vérifié sur les fichiers DIS 2025 et 2026 (~35 000 mesures par an).
+CODE_THM = "2036"
+LIMITE_QUALITE_THM = 100.0  # µg/L, limite réglementaire
+
 CODES_CONSOMMES = set(PESTICIDE_CODES) | set(METABOLITES_NON_PERTINENTS) | set(METAUX_LQ) | {
     "6276", "8847", "1340", "1339", "1337", "1338", "1398", "1295",
     "1345", "1399", "1302", "1392", "1393", "1394",
+    CODE_THM,
 }
 
 # Plomb : un dépassement isolé ne déclenche pas de veto communal. Le plomb
@@ -185,7 +191,7 @@ def _fr(valeur: float) -> str:
 def construire_diagnostic_sanitaire(*, bact_actif: bool, nitrates: float, nitrites: float,
                                      pb: float, as_: float, cd: float,
                                      pesticide_molecule_max: float, pesticide_molecule_code: str | None,
-                                     pesticide_total: float, pfas: float) -> dict:
+                                     pesticide_total: float, pfas: float, thm: float = 0.0) -> dict:
     """Décompose le veto sanitaire en motifs lisibles (spec « diagnostic
     transparent »). Reprend une à une les conditions de `veto_sanitaire`
     (mêmes seuils, mêmes comparaisons strictes) : `veto_actif` est donc
@@ -224,6 +230,8 @@ def construire_diagnostic_sanitaire(*, bact_actif: bool, nitrates: float, nitrit
         ajouter("Total des pesticides", "6276", pesticide_total, "µg/L", 0.5)
     if pfas > 0.1:
         ajouter("PFAS (somme de 20 substances)", "8847", pfas, "µg/L", 0.1)
+    if thm > LIMITE_QUALITE_THM:
+        ajouter("Trihalométhanes (4 substances)", CODE_THM, thm, "µg/L", LIMITE_QUALITE_THM)
     return {"veto_actif": bool(motifs), "motifs": motifs}
 
 
@@ -359,11 +367,18 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         ("cadmium", valeurs_metaux.get("1388"), "1388" in valeurs_metaux),
         ("manganese", manganese_sante, manganese_sante_dispo),
         ("turbidite", *_valeur_disponible(mesures_par_parametre, "1295", fenetre, date_reference)),
+        ("trihalomethanes", *_valeur_disponible(mesures_par_parametre, CODE_THM, fenetre, date_reference)),
     ):
         if dispo:
             valeurs_precaution[ident] = valeur
 
     composantes_securite = [p for p in (p_bact, p_pest, p_pfas, p_metaux, p_nitrates) if p is not None]
+    # Trihalométhanes au-dessus de la limite de qualité : même barème que les
+    # nitrates (50 à la limite, décroissant ensuite). Absents de
+    # `securite_partielle` : tous les prélèvements ne les mesurent pas.
+    thm = valeurs_precaution.get("trihalomethanes") or 0.0
+    if thm > LIMITE_QUALITE_THM:
+        composantes_securite.append(50.0 * LIMITE_QUALITE_THM / thm)
     _, p_precaution = evaluer_vigilance(valeurs_precaution)
     if p_precaution is not None:
         composantes_securite.append(p_precaution)
@@ -399,14 +414,14 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         pb=valeurs_metaux.get("1382", 0.0), as_=valeurs_metaux.get("1369", 0.0),
         cd=valeurs_metaux.get("1388", 0.0),
         pesticide_molecule_max=pesticide_molecule_max or 0.0, pesticide_total=pesticide_total or 0.0,
-        pfas=pfas_total or 0.0,
+        pfas=pfas_total or 0.0, thm=thm,
     )
     diagnostic_sanitaire = construire_diagnostic_sanitaire(
         bact_actif=bact_actif, nitrates=nitrates or 0.0, nitrites=nitrites or 0.0,
         pb=valeurs_metaux.get("1382", 0.0), as_=valeurs_metaux.get("1369", 0.0),
         cd=valeurs_metaux.get("1388", 0.0),
         pesticide_molecule_max=pesticide_molecule_max or 0.0, pesticide_molecule_code=pesticide_molecule_code,
-        pesticide_total=pesticide_total or 0.0, pfas=pfas_total or 0.0,
+        pesticide_total=pesticide_total or 0.0, pfas=pfas_total or 0.0, thm=thm,
     )
     vigilance, _ = evaluer_vigilance(
         valeurs_precaution, codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},

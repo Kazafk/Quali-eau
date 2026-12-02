@@ -160,15 +160,15 @@ REFERENTIEL += [
         ],
     },
     {
-        "id": "trihalomethanes", "code_sandre": "—", "nom": "Trihalométhanes (sous-produits du chlore)", "unite": "µg/L",
-        "limite_reglementaire": 100.0, "repere_precaution": None, "plafond": None,
-        "statut": "a_surveiller", "date_revue": "2026-12-02",
-        "constat": "Sur-risque de cancer de la vessie rapporté au-dessus de 41 µg/L, sous la limite "
-                   "européenne ; aucun lien sous 20 µg/L dans une cohorte suédoise. Repère envisagé : 20 µg/L. "
-                   "Paramètre pas encore suivi par le pipeline.",
+        "id": "trihalomethanes", "code_sandre": "2036", "nom": "Trihalométhanes (4 substances)", "unite": "µg/L",
+        "limite_reglementaire": 100.0, "repere_precaution": 20.0, "plafond": 100.0,
+        "statut": "recherche_plus_severe", "date_revue": "2026-12-02",
+        "constat": "Sous-produits de la chloration. Une méta-analyse rapporte un sur-risque de cancer de "
+                   "la vessie au-dessus de 41 µg/L, sous la limite européenne de 100 µg/L ; une cohorte "
+                   "suédoise ne trouve aucun lien sous 20 µg/L, niveau retenu comme repère.",
         "sources": [
             {"reference": "Helte et al., 2025, Environmental Health Perspectives", "doi": "10.1289/ehp14505"},
-            {"reference": "Helte et al., 2021, ISEE Conference Abstracts", "doi": "10.1289/isee.2021.o-to-077"},
+            {"reference": "Helte et al., 2021, ISEE Conference Abstracts (pas de lien sous 20 µg/L)", "doi": "10.1289/isee.2021.o-to-077"},
         ],
     },
     {
@@ -297,6 +297,16 @@ def note_precaution(valeur: float, repere: float, plafond: float) -> float:
     return 100.0 - (100.0 - NOTE_PLANCHER) * (valeur - repere) / (plafond - repere)
 
 
+def seuil_renforce(polluant: dict) -> float:
+    """Seuil à partir duquel une vigilance est dite « renforcée » : à mi-chemin
+    entre le repère de précaution et le plafond (la limite réglementaire quand
+    elle existe). En dessous, la vigilance est « simple » : l'eau est plus proche
+    du repère que de la limite. Sert uniquement à hiérarchiser l'affichage — avec
+    un repère nitrates à 4 mg/L, 71 % des communes sont en vigilance, ce qui ne
+    distingue plus rien ; le score, lui, reste calculé dès le repère."""
+    return polluant.get("repere_renforce", (polluant["repere_precaution"] + polluant["plafond"]) / 2)
+
+
 def evaluer_vigilance(valeurs: dict, codes_en_alerte: set = frozenset()) -> tuple[list, float | None]:
     """`valeurs` : id de polluant -> moyenne pondérée de la fenêtre (absent si non
     mesuré). Retourne (liste des vigilances, note de précaution minimale ou None
@@ -322,6 +332,7 @@ def evaluer_vigilance(valeurs: dict, codes_en_alerte: set = frozenset()) -> tupl
         source = polluant["sources"][0]
         vigilances.append({
             "id": ident, "parametre": polluant["nom"], "code_sandre": polluant["code_sandre"],
+            "niveau": "renforcee" if valeur >= seuil_renforce(polluant) else "simple",
             "valeur": round(valeur, 4), "unite": polluant["unite"],
             "repere_precaution": repere, "limite_reglementaire": limite,
             "message": f"{polluant['nom']} : {_fr(valeur)} {polluant['unite']} en moyenne — {situation}, "
@@ -329,6 +340,7 @@ def evaluer_vigilance(valeurs: dict, codes_en_alerte: set = frozenset()) -> tupl
             "constat": polluant["constat"],
             "source": {"reference": source["reference"], "url": f"https://doi.org/{source['doi']}"},
         })
+    vigilances.sort(key=lambda v: v["niveau"] != "renforcee")  # renforcées d'abord, ordre stable
     return vigilances, (min(notes) if notes else None)
 
 
@@ -349,7 +361,8 @@ def referentiel_public() -> dict:
         "principe": "Principe de précaution : quand des études publiées rapportent des effets sous la "
                     "limite réglementaire, le repère retenu est le niveau le plus bas solidement rapporté.",
         "polluants": [
-            {**p, "sources": [{**s, "url": f"https://doi.org/{s['doi']}"} for s in p["sources"]]}
+            {**p, "seuil_renforce": seuil_renforce(p) if p["repere_precaution"] is not None else None,
+             "sources": [{**s, "url": f"https://doi.org/{s['doi']}"} for s in p["sources"]]}
             for p in REFERENTIEL
         ],
     }
