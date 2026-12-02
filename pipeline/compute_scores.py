@@ -72,7 +72,7 @@ from pipeline.recommendations import generate_recommendations
 # réglementaire de 0,1 µg/L par molécule (dépassement = non-conformité).
 PESTICIDE_CODES = [
     "1107", "1108", "1113", "1129", "1177", "1208", "1209", "1473",
-    "1506", "1667", "1877", "1907", "2974", "6894", "6895", "7717",
+    "1506", "1667", "1877", "1907", "2974", "7717",
 ]
 
 # Métabolites classés NON PERTINENTS par l'Anses : pas de limite de qualité,
@@ -82,6 +82,13 @@ PESTICIDE_CODES = [
 # prélèvements tous « C »). code SANDRE -> valeur indicative en µg/L.
 METABOLITES_NON_PERTINENTS = {
     "8865": 0.9,  # Chlorothalonil R471811 — non pertinent (avis Anses du 29/04/2024)
+    # Métazachlore OXA (479M04) et ESA (479M08) : jugés « non toxicologiquement
+    # pertinents » par l'EFSA (EFSA Journal 2017;15(6):4833 — ni cancérogénicité
+    # ni toxicité générale partagées avec la molécule mère ; DJA de 0,33 et
+    # 0,2 mg/kg pc/j). Le classement Anses correspondant n'a pas pu être relu
+    # directement : à confirmer.
+    "6894": 0.9,  # Métazachlore OXA
+    "6895": 0.9,  # Métazachlore ESA
 }
 LIMITE_QUALITE_PESTICIDE = 0.1  # µg/L par molécule pertinente
 
@@ -472,8 +479,64 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
 
 
 from pipeline.dis_parser import (
-    load_udi_reseaux, charger_prelevements_multi, iter_mesures_multi,
+    ReseauRef, load_udi_reseaux, charger_prelevements_multi, iter_mesures_avec_prelevement_multi,
 )
+
+
+FENETRE_PRELEVEMENTS_RECENTS_JOURS = 365  # « prélèvements récents » de §2.5.4
+
+
+def choisir_reseau_principal_score(codes: list, statuts: dict, nb_prelevements_par_reseau: dict) -> str | None:
+    """§2.5.4 — réseau principal d'une commune : parmi ses réseaux disposant
+    de données exploitables, celui qui compte le plus de prélèvements
+    récents ; à égalité, le plus petit code (choix stable d'un build à
+    l'autre). None si aucun réseau n'a de données."""
+    exploitables = [c for c in codes if statuts.get(c) == "complet"]
+    if not exploitables:
+        return None
+    return min(exploitables, key=lambda c: (-nb_prelevements_par_reseau.get(c, 0), c))
+
+
+def assembler_fiche_commune(code_insee: str, reseaux: list, fiches_reseaux: dict,
+                             nb_prelevements_par_reseau: dict) -> dict:
+    """Assemble la fiche d'une commune à partir des fiches de ses réseaux
+    (§2.5.4). `reseaux` : list[ReseauRef] desservant la commune (doublons de
+    code possibles, un par quartier). Le niveau racine de la fiche porte les
+    données du réseau principal — c'est lui que colore la carte — et
+    `reseaux` liste tous les réseaux ; chaque réseau non principal y embarque
+    ses propres scores, pour le sélecteur du panneau."""
+    par_code: dict = {}
+    for r in reseaux:
+        entree = par_code.setdefault(r.code_reseau, {"nom": r.nom_reseau, "quartiers": []})
+        if r.nom_reseau and not entree["nom"]:
+            entree["nom"] = r.nom_reseau
+        if r.quartier and r.quartier not in entree["quartiers"]:
+            entree["quartiers"].append(r.quartier)
+
+    statuts = {c: fiches_reseaux[c]["statut_donnees"] for c in par_code if c in fiches_reseaux}
+    principal = choisir_reseau_principal_score(list(par_code), statuts, nb_prelevements_par_reseau)
+
+    liste = []
+    for code in sorted(par_code, key=lambda c: (c != principal, -nb_prelevements_par_reseau.get(c, 0), c)):
+        entree = {
+            "code_reseau": code,
+            "nom_reseau": par_code[code]["nom"] or None,
+            "quartiers": par_code[code]["quartiers"],
+            "nb_prelevements_recents": nb_prelevements_par_reseau.get(code, 0),
+            "principal": code == principal,
+        }
+        if code != principal:
+            entree.update(fiches_reseaux.get(code) or {"statut_donnees": "indisponible", "scores": None})
+        liste.append(entree)
+
+    fiche = {"commune": {"code_insee": code_insee}}
+    if principal is None:
+        fiche.update({"statut_donnees": "indisponible", "scores": None})
+    else:
+        fiche.update(fiches_reseaux[principal])
+    fiche["reseau_principal"] = principal
+    fiche["reseaux"] = liste
+    return fiche
 
 
 def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: str, date_reference: date) -> dict:
@@ -482,45 +545,77 @@ def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: s
     la fiche de CHAQUE commune connue, y compris celles sans aucune mesure
     (§2.5.6 : fiche "indisponible", jamais une absence silencieuse).
 
-    Note : une commune n'est considérée comme ayant des données "exploitables"
-    que si elle a au moins une mesure sur un paramètre de CODES_CONSOMMES —
-    une commune avec uniquement des résultats hors de cette liste (ex. seule
-    la microbiologie a été analysée) sera "indisponible" même si des données
-    brutes existent, cohérent avec le principe de renormalisation de §3."""
+    Le calcul se fait PAR RÉSEAU (§2.5.4) : la qualité de l'eau est une
+    propriété du réseau de distribution, pas du lieu où le préleveur s'est
+    arrêté. Chaque réseau est scoré à partir de tous les prélèvements qui lui
+    sont rattachés (un prélèvement rattaché à plusieurs réseaux compte pour
+    chacun), puis chaque commune reçoit les réseaux que lui attribue le
+    référentiel DIS_COM_UDI. Si aucun de ces réseaux n'a de données (ou si la
+    commune est absente du référentiel), on retient à défaut les réseaux des
+    prélèvements effectués sur son territoire.
+
+    Note : un réseau n'a des données "exploitables" que s'il a au moins une
+    mesure sur un paramètre de CODES_CONSOMMES (cohérent avec §3)."""
     prelevements = charger_prelevements_multi(plv_paths)
     reseaux_par_commune = load_udi_reseaux(udi_path)
 
-    mesures_par_commune: dict = {}
-    for code_insee, code_parametre, mesure in iter_mesures_multi(result_paths, prelevements):
+    mesures_par_reseau: dict = {}
+    for info, code_parametre, mesure in iter_mesures_avec_prelevement_multi(result_paths, prelevements):
         code_parametre = ALIAS_CODES_PARAMETRE.get(code_parametre, code_parametre)
         if code_parametre not in CODES_CONSOMMES:
             continue
         if not 0 <= (date_reference - mesure.date_prelevement).days <= FENETRE_MAX_JOURS:
             continue
-        mesures_par_commune.setdefault(code_insee, {}).setdefault(code_parametre, []).append(mesure)
+        for code_reseau in info.codes_reseaux:
+            mesures_par_reseau.setdefault(code_reseau, {}).setdefault(code_parametre, []).append(mesure)
 
-    historique_bacterio_par_commune: dict = {}
+    historique_bacterio_par_reseau: dict = {}
+    nb_prelevements_par_reseau: dict = {}
+    reseaux_preleves_par_commune: dict = {}
     for info in prelevements.values():
-        if info.conforme_bacterio is None:
-            continue
-        historique_bacterio_par_commune.setdefault(info.code_insee, []).append(
-            ConclusionBacterio(date_prelevement=info.date_prelevement, conforme=info.conforme_bacterio)
-        )
+        anciennete = (date_reference - info.date_prelevement).days
+        for code_reseau in info.codes_reseaux:
+            reseaux_preleves_par_commune.setdefault(info.code_insee, set()).add(code_reseau)
+            if 0 <= anciennete <= FENETRE_PRELEVEMENTS_RECENTS_JOURS:
+                nb_prelevements_par_reseau[code_reseau] = nb_prelevements_par_reseau.get(code_reseau, 0) + 1
+            if info.conforme_bacterio is not None:
+                historique_bacterio_par_reseau.setdefault(code_reseau, []).append(
+                    ConclusionBacterio(date_prelevement=info.date_prelevement, conforme=info.conforme_bacterio)
+                )
 
-    codes_connus = (
-        set(mesures_par_commune)
-        | set(reseaux_par_commune)
-        | {info.code_insee for info in prelevements.values()}
-    )
+    noms_reseaux = {r.code_reseau: r.nom_reseau for refs in reseaux_par_commune.values() for r in refs}
+
+    fiches_reseaux: dict = {}
+
+    def fiche_reseau(code_reseau: str) -> dict:
+        if code_reseau not in fiches_reseaux:
+            fiche = calculer_fiche_commune(
+                "", mesures_par_reseau.get(code_reseau, {}),
+                historique_bacterio_par_reseau.get(code_reseau, []), date_reference,
+            )
+            del fiche["commune"]
+            # Une mesure partagée entre réseaux porte le code du premier : dans
+            # la fiche d'un réseau, l'alerte localisée désigne ce réseau-ci.
+            for alerte in fiche.get("alertes_localisees", []):
+                alerte["code_reseau"] = code_reseau
+                alerte["nom_reseau"] = noms_reseaux.get(code_reseau)
+            fiches_reseaux[code_reseau] = fiche
+        return fiches_reseaux[code_reseau]
+
+    codes_connus = set(reseaux_par_commune) | set(reseaux_preleves_par_commune)
 
     fiches = {}
     for code_insee in codes_connus:
-        mesures_par_parametre = mesures_par_commune.get(code_insee, {})
-        historique = historique_bacterio_par_commune.get(code_insee, [])
-        noms_reseaux = {r.code_reseau: r.nom_reseau for r in reseaux_par_commune.get(code_insee, [])}
-        fiches[code_insee] = calculer_fiche_commune(
-            code_insee, mesures_par_parametre, historique, date_reference, noms_reseaux=noms_reseaux,
-        )
+        reseaux = list(reseaux_par_commune.get(code_insee, []))
+        # Liste (et non générateur) : tous les réseaux doivent être calculés,
+        # pas seulement jusqu'au premier qui a des données.
+        statuts = [fiche_reseau(r.code_reseau)["statut_donnees"] for r in reseaux]
+        if "complet" not in statuts:
+            deja = {r.code_reseau for r in reseaux}
+            for code_reseau in sorted(reseaux_preleves_par_commune.get(code_insee, set()) - deja):
+                fiche_reseau(code_reseau)
+                reseaux.append(ReseauRef(code_reseau=code_reseau, nom_reseau=noms_reseaux.get(code_reseau, "")))
+        fiches[code_insee] = assembler_fiche_commune(code_insee, reseaux, fiches_reseaux, nb_prelevements_par_reseau)
     return fiches
 
 
