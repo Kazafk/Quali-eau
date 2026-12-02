@@ -72,21 +72,38 @@ export function alertesLocaliseesHtml(alertes) {
 }
 
 // Vigilance : eau conforme, mais au-dessus d'un repère de précaution tiré de
-// la littérature scientifique (voir la page méthodologie).
+// la littérature scientifique (voir la page méthodologie). Deux niveaux
+// d'affichage : « renforcée » (à mi-chemin de la limite ou au-delà), détaillée ;
+// « simple » (juste au-dessus du repère), repliée pour ne pas noyer la fiche.
+function ligneVigilance(v, avecConstat) {
+  const source = v.source && v.source.url
+    ? ` <a href="${echapperHtml(v.source.url)}" target="_blank" rel="noopener">${echapperHtml(v.source.reference)}</a>`
+    : '';
+  const constat = avecConstat ? `<br>${echapperHtml(v.constat)}` : '';
+  return `<li><strong>${echapperHtml(v.message)}</strong>${constat}${source}</li>`;
+}
+
 export function vigilanceHtml(vigilances) {
   if (!vigilances || vigilances.length === 0) return '';
-  const items = vigilances.map((v) => {
-    const source = v.source && v.source.url
-      ? ` <a href="${echapperHtml(v.source.url)}" target="_blank" rel="noopener">${echapperHtml(v.source.reference)}</a>`
-      : '';
-    return `<li><strong>${echapperHtml(v.message)}</strong><br>${echapperHtml(v.constat)}${source}</li>`;
-  }).join('');
+  // Les fiches générées avant l'ajout du niveau sont traitées comme renforcées.
+  const renforcees = vigilances.filter((v) => v.niveau !== 'simple');
+  const simples = vigilances.filter((v) => v.niveau === 'simple');
+  const lien = '<p><a href="methodologie.html#veille">Comment ces repères sont choisis</a></p>';
+  const replie = simples.length === 0 ? '' : `
+      <details class="vigilance-simple">
+        <summary>${simples.length} ${simples.length > 1 ? 'paramètres légèrement' : 'paramètre légèrement'} au-dessus d'un repère de précaution</summary>
+        <p>Plus proches du repère de précaution que de la limite réglementaire.</p>
+        <ul>${simples.map((v) => ligneVigilance(v, false)).join('')}</ul>
+      </details>`;
+  if (renforcees.length === 0) {
+    return `<div class="vigilance vigilance-legere">${replie}${lien}</div>`;
+  }
   return `
     <div class="vigilance">
-      <h3>🔎 Vigilance (principe de précaution)</h3>
-      <p>Ces paramètres ne déclenchent pas d'alerte réglementaire, mais des études publiées rapportent des effets à ces niveaux. Ce n'est pas une alerte sanitaire.</p>
-      <ul>${items}</ul>
-      <p><a href="methodologie.html#veille">Comment ces repères sont choisis</a></p>
+      <h3>🔎 Vigilance renforcée (principe de précaution)</h3>
+      <p>Ces paramètres ne déclenchent pas d'alerte réglementaire, mais ils sont au moins à mi-chemin entre le repère de précaution et la limite. Ce n'est pas une alerte sanitaire.</p>
+      <ul>${renforcees.map((v) => ligneVigilance(v, true)).join('')}</ul>${replie}
+      ${lien}
     </div>`;
 }
 

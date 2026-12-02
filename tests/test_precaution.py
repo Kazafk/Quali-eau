@@ -149,3 +149,32 @@ def test_referentiel_public_expose_les_liens_doi():
     nitrates = next(p for p in ref["polluants"] if p["id"] == "nitrates")
     assert nitrates["sources"][0]["url"] == "https://doi.org/10.1002/ijc.31306"
     assert "précaution" in ref["principe"]
+
+
+def test_seuil_renforce_a_mi_chemin_entre_repere_et_plafond():
+    from pipeline.precaution import seuil_renforce
+    assert seuil_renforce(PAR_ID["nitrates"]) == 27.0      # (4 + 50) / 2
+    assert seuil_renforce(PAR_ID["manganese"]) == 117.0    # (78 + 156) / 2, pas de limite réglementaire
+
+
+def test_niveau_simple_juste_au_dessus_du_repere_renforcee_a_mi_chemin():
+    assert evaluer_vigilance({"nitrates": 12.0})[0][0]["niveau"] == "simple"
+    assert evaluer_vigilance({"nitrates": 27.0})[0][0]["niveau"] == "renforcee"
+    assert evaluer_vigilance({"nitrates": 40.0})[0][0]["niveau"] == "renforcee"
+
+
+def test_le_niveau_ne_change_pas_le_score():
+    # Le score reste calculé dès le repère : le niveau n'est qu'un tri d'affichage.
+    assert evaluer_vigilance({"nitrates": 12.0})[1] == pytest.approx(100 - 40 * 8 / 46)
+
+
+def test_vigilances_renforcees_listees_en_premier():
+    vigilances, _ = evaluer_vigilance({"nitrates": 12.0, "arsenic": 9.0, "plomb": 4.0})
+    assert [(v["id"], v["niveau"]) for v in vigilances] == [
+        ("arsenic", "renforcee"), ("nitrates", "simple"), ("plomb", "simple")]
+
+
+def test_referentiel_public_expose_le_seuil_renforce():
+    ref = {p["id"]: p for p in referentiel_public()["polluants"]}
+    assert ref["nitrates"]["seuil_renforce"] == 27.0
+    assert ref["cuivre"]["seuil_renforce"] is None

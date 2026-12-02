@@ -56,7 +56,8 @@ def resume(output_dir: str) -> str:
     classes = {"boisson": Counter(), "cosmetique": Counter()}
     recos, motifs = Counter(), Counter()
     n = vetos = localisees = ecart_reseaux = nb_en_vigilance = 0
-    vigilances = Counter()
+    vigilances, renforcees = Counter(), Counter()
+    nb_renforcee = 0
     nb_reseaux = Counter()
     temoins = {}
     for nom in os.listdir(communes_dir):
@@ -78,7 +79,10 @@ def resume(output_dir: str) -> str:
         localisees += bool(fiche.get("alertes_localisees"))
         for v in fiche.get("vigilance", []):
             vigilances[v["parametre"]] += 1
+            if v.get("niveau") == "renforcee":
+                renforcees[v["parametre"]] += 1
         nb_en_vigilance += bool(fiche.get("vigilance"))
+        nb_renforcee += any(v.get("niveau") == "renforcee" for v in fiche.get("vigilance", []))
         for m in (fiche.get("diagnostic_sanitaire") or {}).get("motifs", []):
             motifs[m["parametre"]] += 1
         for r in fiche.get("recommandations", []):
@@ -100,6 +104,8 @@ def resume(output_dir: str) -> str:
     lignes.append("Motifs de veto : " + ", ".join(f"{k} {v}" for k, v in motifs.most_common()))
     lignes.append(f"Communes en vigilance : {nb_en_vigilance} ({100 * nb_en_vigilance / n:.1f}%) — "
                   + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in vigilances.most_common()))
+    lignes.append(f"  dont vigilance renforcée : {nb_renforcee} ({100 * nb_renforcee / n:.1f}%) — "
+                  + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in renforcees.most_common()))
     lignes.append("Recommandations : " + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in recos.most_common()))
     for code, nom in COMMUNES_TEMOINS.items():
         if code in temoins:
