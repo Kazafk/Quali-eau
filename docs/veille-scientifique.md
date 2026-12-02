@@ -60,7 +60,8 @@ le niveau « vigilance » des fiches et le tableau de la page méthodologie
 - Signaux sans seuil exploitable (`a_surveiller`) : chlore résiduel et
   microbiote, chlorures et pression artérielle, limites des bactéries
   indicatrices.
-- Bromates (autre sous-produit de désinfection, code SANDRE 1751, limite
-  10 µg/L) : présents dans les fichiers DIS mais ni suivis ni examinés.
+- Bromates (code SANDRE 1751, limite 10 µg/L) : suivis, avec alerte au-delà
+  de la limite. Le constat de la revue et un éventuel repère de précaution
+  restent à rédiger.
 - La revue du 2026-12-02 des dix derniers paramètres n'a utilisé qu'une
   requête par polluant (au lieu des deux prévues) : à compléter à la prochaine revue.

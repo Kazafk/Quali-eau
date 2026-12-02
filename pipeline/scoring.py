@@ -136,7 +136,7 @@ def score_gout(chlore: float, turbidite: float) -> float:
 def veto_sanitaire(bact_actif: bool, nitrates: float, nitrites: float,
                     pb: float, as_: float, cd: float,
                     pesticide_molecule_max: float, pesticide_total: float,
-                    pfas: float, thm: float = 0.0) -> bool:
+                    pfas: float, thm: float = 0.0, bromates: float = 0.0) -> bool:
     """§3.1 — conditions de veto sanitaire (facteur limitant). `thm` : somme
     des 4 trihalométhanes (µg/L), limite de qualité 100 µg/L."""
     return (
@@ -146,6 +146,7 @@ def veto_sanitaire(bact_actif: bool, nitrates: float, nitrites: float,
         or pesticide_molecule_max > 0.1 or pesticide_total > 0.5
         or pfas > 0.1
         or thm > 100
+        or bromates > 10
     )
 
 
