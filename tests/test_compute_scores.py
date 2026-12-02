@@ -514,3 +514,12 @@ def test_fiche_expose_le_motif_du_veto_et_reste_coherente():
     assert fiche["scores"]["boisson"]["veto_sanitaire"] is True
     assert fiche["diagnostic_sanitaire"]["veto_actif"] is True
     assert fiche["diagnostic_sanitaire"]["motifs"][0]["parametre"] == "Nitrates"
+
+
+@pytest.mark.parametrize("code", ["6894", "6895"])
+def test_metazachlore_esa_oxa_evalues_a_la_valeur_indicative_sans_veto(code):
+    # Non toxicologiquement pertinents selon l'EFSA (2017) : traités comme le R471811.
+    fiche = _fiche_avec_pesticide(code, 0.45)
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
+    assert fiche["diagnostic_sanitaire"]["motifs"] == []
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] >= 90

@@ -72,7 +72,7 @@ from pipeline.recommendations import generate_recommendations
 # réglementaire de 0,1 µg/L par molécule (dépassement = non-conformité).
 PESTICIDE_CODES = [
     "1107", "1108", "1113", "1129", "1177", "1208", "1209", "1473",
-    "1506", "1667", "1877", "1907", "2974", "6894", "6895", "7717",
+    "1506", "1667", "1877", "1907", "2974", "7717",
 ]
 
 # Métabolites classés NON PERTINENTS par l'Anses : pas de limite de qualité,
@@ -82,6 +82,13 @@ PESTICIDE_CODES = [
 # prélèvements tous « C »). code SANDRE -> valeur indicative en µg/L.
 METABOLITES_NON_PERTINENTS = {
     "8865": 0.9,  # Chlorothalonil R471811 — non pertinent (avis Anses du 29/04/2024)
+    # Métazachlore OXA (479M04) et ESA (479M08) : jugés « non toxicologiquement
+    # pertinents » par l'EFSA (EFSA Journal 2017;15(6):4833 — ni cancérogénicité
+    # ni toxicité générale partagées avec la molécule mère ; DJA de 0,33 et
+    # 0,2 mg/kg pc/j). Le classement Anses correspondant n'a pas pu être relu
+    # directement : à confirmer.
+    "6894": 0.9,  # Métazachlore OXA
+    "6895": 0.9,  # Métazachlore ESA
 }
 LIMITE_QUALITE_PESTICIDE = 0.1  # µg/L par molécule pertinente
 
