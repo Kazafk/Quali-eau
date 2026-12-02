@@ -295,10 +295,13 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
     # n'est pas une non-conformité sanitaire.
     molecule_max_note = pesticide_molecule_max
     non_pertinent_dispo = False
+    valeurs_precaution = {}  # id de polluant (pipeline/precaution.py) -> moyenne pondérée
     for code, valeur_indicative in METABOLITES_NON_PERTINENTS.items():
         v, dispo = _valeur_disponible(mesures_par_parametre, code, fenetre, date_reference)
         if dispo:
             non_pertinent_dispo = True
+            if code == "8865":
+                valeurs_precaution["chlorothalonil_r471811"] = v
             equivalent = v / valeur_indicative * LIMITE_QUALITE_PESTICIDE
             molecule_max_note = equivalent if molecule_max_note is None else max(molecule_max_note, equivalent)
     if pesticide_total_dispo or molecule_dispo or non_pertinent_dispo:
@@ -345,7 +348,24 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
     else:
         p_nitrates = None
 
+    # --- Vigilance (principe de précaution, pipeline/precaution.py) ---
+    # Eau conforme mais au-dessus d'un repère tiré de la littérature : abaisse
+    # S_sécurité (note entre 100 et 60), sans jamais déclencher le veto.
+    manganese_sante, manganese_sante_dispo = _valeur_disponible(mesures_par_parametre, "1394", fenetre, date_reference)
+    for ident, valeur, dispo in (
+        ("nitrates", nitrates, nitrates_dispo), ("pfas", pfas_total, pfas_dispo),
+        ("arsenic", valeurs_metaux.get("1369"), "1369" in valeurs_metaux),
+        ("plomb", valeurs_metaux.get("1382"), "1382" in valeurs_metaux),
+        ("cadmium", valeurs_metaux.get("1388"), "1388" in valeurs_metaux),
+        ("manganese", manganese_sante, manganese_sante_dispo),
+    ):
+        if dispo:
+            valeurs_precaution[ident] = valeur
+
     composantes_securite = [p for p in (p_bact, p_pest, p_pfas, p_metaux, p_nitrates) if p is not None]
+    _, p_precaution = evaluer_vigilance(valeurs_precaution)
+    if p_precaution is not None:
+        composantes_securite.append(p_precaution)
     s_securite = min(composantes_securite) if composantes_securite else None
     securite_partielle = not (p_bact is not None and p_pest is not None and p_pfas is not None
                                and p_metaux is not None and p_nitrates is not None)
@@ -386,6 +406,9 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         cd=valeurs_metaux.get("1388", 0.0),
         pesticide_molecule_max=pesticide_molecule_max or 0.0, pesticide_molecule_code=pesticide_molecule_code,
         pesticide_total=pesticide_total or 0.0, pfas=pfas_total or 0.0,
+    )
+    vigilance, _ = evaluer_vigilance(
+        valeurs_precaution, codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},
     )
     score_boisson_val = _score_pondere_avec_veto(
         [(s_securite, 0.55), (s_mineraux, 0.25), (s_gout, 0.20)],
@@ -473,11 +496,13 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
             },
         },
         "diagnostic_sanitaire": diagnostic_sanitaire,
+        "vigilance": vigilance,
         "alertes_localisees": alertes_localisees,
         "recommandations": recommandations,
     }
 
 
+from pipeline.precaution import evaluer_vigilance, referentiel_public
 from pipeline.dis_parser import (
     ReseauRef, load_udi_reseaux, charger_prelevements_multi, iter_mesures_avec_prelevement_multi,
 )
@@ -679,6 +704,9 @@ def main(raw_dir: str, output_dir: str, date_reference: date | None = None) -> N
         json.dump(index, f, ensure_ascii=False, indent=2)
 
     carte_scores = construire_carte_scores(fiches)
+    with open(os.path.join(output_dir, "referentiel_polluants.json"), "w", encoding="utf-8") as f:
+        json.dump(referentiel_public(), f, ensure_ascii=False, indent=2)
+
     with open(os.path.join(output_dir, "carte_scores.json"), "w", encoding="utf-8") as f:
         json.dump(carte_scores, f, ensure_ascii=False, indent=2)
 

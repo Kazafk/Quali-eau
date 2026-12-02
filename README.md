@@ -60,6 +60,12 @@ Chaque réseau (UDI) est noté à partir de tous les prélèvements qui lui sont
 
 ---
 
+### 🔎 Veille scientifique & principe de précaution
+
+Pour chaque polluant, la limite réglementaire est comparée à la littérature scientifique (`pipeline/precaution.py`, procédure dans `docs/veille-scientifique.md`). Quand des études rapportent des effets sous la limite, un **repère de précaution** s'applique : l'eau reste conforme (pas d'alerte sanitaire), mais la fiche affiche une **vigilance** sourcée et le score de sécurité baisse (100 au repère, 60 à la limite). Les revues sont datées et à refaire chaque année ; le workflow signale celles qui sont en retard.
+
+---
+
 ### 🥤 Usage 1 : Boisson & Santé
 
 #### Formule globale :

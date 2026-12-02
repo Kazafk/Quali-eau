@@ -101,7 +101,10 @@ def generate_recommendations(mesures: dict, bact_actif: bool) -> list[dict]:
             "titre": "Dimensionner un adoucisseur adapté",
             "description": (
                 f"TH de {th:.2f} °fH : un équipement dimensionné à ce niveau "
-                "de dureté limite les régénérations trop fréquentes."
+                "de dureté limite les régénérations trop fréquentes. "
+                "Gardez un robinet non adouci pour la boisson et la cuisine : "
+                "l'eau dure est associée à une moindre mortalité cardiovasculaire, "
+                "et l'adoucissement remplace le calcium et le magnésium par du sodium."
             ),
         }
         cout = estimate_cost("1345", th)
