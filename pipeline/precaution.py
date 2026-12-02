@@ -160,15 +160,15 @@ REFERENTIEL += [
         ],
     },
     {
-        "id": "trihalomethanes", "code_sandre": "—", "nom": "Trihalométhanes (sous-produits du chlore)", "unite": "µg/L",
-        "limite_reglementaire": 100.0, "repere_precaution": None, "plafond": None,
-        "statut": "a_surveiller", "date_revue": "2026-12-02",
-        "constat": "Sur-risque de cancer de la vessie rapporté au-dessus de 41 µg/L, sous la limite "
-                   "européenne ; aucun lien sous 20 µg/L dans une cohorte suédoise. Repère envisagé : 20 µg/L. "
-                   "Paramètre pas encore suivi par le pipeline.",
+        "id": "trihalomethanes", "code_sandre": "2036", "nom": "Trihalométhanes (4 substances)", "unite": "µg/L",
+        "limite_reglementaire": 100.0, "repere_precaution": 20.0, "plafond": 100.0,
+        "statut": "recherche_plus_severe", "date_revue": "2026-12-02",
+        "constat": "Sous-produits de la chloration. Une méta-analyse rapporte un sur-risque de cancer de "
+                   "la vessie au-dessus de 41 µg/L, sous la limite européenne de 100 µg/L ; une cohorte "
+                   "suédoise ne trouve aucun lien sous 20 µg/L, niveau retenu comme repère.",
         "sources": [
             {"reference": "Helte et al., 2025, Environmental Health Perspectives", "doi": "10.1289/ehp14505"},
-            {"reference": "Helte et al., 2021, ISEE Conference Abstracts", "doi": "10.1289/isee.2021.o-to-077"},
+            {"reference": "Helte et al., 2021, ISEE Conference Abstracts (pas de lien sous 20 µg/L)", "doi": "10.1289/isee.2021.o-to-077"},
         ],
     },
     {
