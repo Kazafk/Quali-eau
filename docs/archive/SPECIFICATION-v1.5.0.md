@@ -1,4 +1,6 @@
-# Spécification Technique & Fonctionnelle — Quali'eau
+# Spécification Technique & Fonctionnelle — Quali'eau (archive)
+
+> ⚠️ **Document archivé, figé à la version 1.5.0 du 05/08/2026.** Il ne décrit ni le calcul par réseau, ni la vigilance, ni l'historique et sa pénalité, ni la carte par polluant, ni le déploiement actuel. La référence à jour est le [wiki](../wiki/README.md) (méthode : [page 3](../wiki/03-methode-de-calcul.md)) et le code. Il est conservé parce que les commentaires du code renvoient à ses paragraphes (« §3.1.1 », « §2.5 », etc.).
 
 > **Version :** 1.5.0 (correctif P_métaux : suppression de la RQ non documentée pour Pb/As/Cd/Ni — 05/08/2026)
 > **Statut :** En cours de cadrage — spécification de référence

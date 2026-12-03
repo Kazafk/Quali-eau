@@ -8,7 +8,7 @@ Index de tous les documents de conception du dépôt. La colonne « État » com
 
 | Document | Contenu | État |
 |---|---|---|
-| [`SPECIFICATION.md`](../../SPECIFICATION.md) | Vision, sources de données, algorithmes de scoring, recommandations, architecture, UX, roadmap, changelog (v1.5.0 du 05/08/2026) | **Partiellement périmée.** Ne décrit pas le calcul par réseau tel qu'implémenté, la vigilance, les paramètres ajoutés ni le déploiement actuel. Pour la méthode en vigueur : [page 3](03-methode-de-calcul.md) |
+| [`docs/archive/SPECIFICATION-v1.5.0.md`](../archive/SPECIFICATION-v1.5.0.md) | Vision, sources de données, algorithmes de scoring, recommandations, architecture, UX, roadmap, changelog (v1.5.0 du 05/08/2026) | **Archivée le 03/12/2026, partiellement périmée.** Conservée pour les renvois « § » du code. Ne décrit pas le calcul par réseau tel qu'implémenté, la vigilance, les paramètres ajoutés ni le déploiement actuel. Pour la méthode en vigueur : [page 3](03-methode-de-calcul.md) |
 | [`README.md`](../../README.md) | Présentation, scoring, architecture, structure du dépôt | À jour sur l'essentiel |
 | [`docs/veille-scientifique.md`](../veille-scientifique.md) | Procédure de revue d'un polluant | À jour |
 
