@@ -146,3 +146,20 @@ main { position: relative; flex: 1; display: flex; }
   border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 6px; padding: 6px 10px;
 }
 #lien-retour:hover { background: rgba(255, 255, 255, 0.15); }
+
+/* Vue nationale par polluant */
+#select-polluant { max-width: 190px; }
+#select-polluant option { color: #0b3d5c; background: #fff; }
+.legend-titre { font-weight: 600; margin-bottom: 4px; max-width: 220px; }
+.legend-nb { color: #666; margin-left: auto; padding-left: 10px; font-variant-numeric: tabular-nums; }
+.exposition-resume { padding-left: 18px; margin: 8px 0; font-size: 0.9rem; }
+.exposition-resume li { margin: 3px 0; }
+.classement { list-style: none; padding: 0; margin: 0; }
+.classement-commune {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 4px; text-align: left;
+  background: none; border: 0; border-bottom: 1px solid #eee; font: inherit; font-size: 0.88rem; cursor: pointer;
+}
+.classement-commune:hover { background: #f3f7fa; }
+.classement-nom { flex: 1; min-width: 0; }
+.classement-nom small { color: #777; }
+.classement-valeur { color: #444; white-space: nowrap; font-variant-numeric: tabular-nums; }

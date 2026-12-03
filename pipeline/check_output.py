@@ -33,6 +33,20 @@ def verifier(output_dir: str) -> list[str]:
     nb_fiches = len(os.listdir(os.path.join(output_dir, "communes"))) if os.path.isdir(os.path.join(output_dir, "communes")) else 0
     if nb_fiches != total:
         erreurs.append(f"{nb_fiches} fiches communales sur disque, {total} attendues")
+    # Vue nationale par polluant : un fichier par thème annoncé, décompte cohérent.
+    chemin_polluants = os.path.join(output_dir, "polluants", "index.json")
+    if os.path.exists(chemin_polluants):
+        try:
+            with open(chemin_polluants, encoding="utf-8") as f:
+                polluants = json.load(f)
+            for theme in polluants["themes"]:
+                with open(os.path.join(output_dir, "polluants", f"{theme['id']}.json"), encoding="utf-8") as f:
+                    carte_theme = json.load(f)
+                attendu = sum(v for k, v in theme["nb_communes"].items() if k != "0")
+                if len(carte_theme) != attendu:
+                    erreurs.append(f"polluants/{theme['id']}.json : {len(carte_theme)} communes, {attendu} annoncées")
+        except (OSError, ValueError, KeyError) as e:
+            erreurs.append(f"vue nationale par polluant illisible : {e}")
     return erreurs
 
 
@@ -131,6 +145,15 @@ def resume(output_dir: str) -> str:
     lignes.append(f"  note Boisson réellement abaissée par la mémoire : {nb_points_memoire} communes "
                   f"({100 * nb_points_memoire / n:.1f}%), {somme_points_memoire / max(nb_points_memoire, 1):.1f} points "
                   f"en moyenne ; changent de classe : {nb_classe_memoire}")
+    chemin_polluants = os.path.join(output_dir, "polluants", "index.json")
+    if os.path.exists(chemin_polluants):
+        with open(chemin_polluants, encoding="utf-8") as f:
+            polluants = json.load(f)
+        lignes.append("Exposition par polluant (alerte / dépassement < 2 ans / vigilance renforcée / vigilance / "
+                      "sans signal / non recherché) :")
+        for theme in polluants["themes"]:
+            c = theme["nb_communes"]
+            lignes.append(f"  {theme['id']:<16} " + " / ".join(str(c[k]) for k in "543210"))
     lignes.append("Recommandations : " + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in recos.most_common()))
     for code, nom in COMMUNES_TEMOINS.items():
         if code in temoins:

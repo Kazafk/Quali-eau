@@ -251,6 +251,13 @@ export async function afficherCommune(codeInsee, nom) {
   }
 }
 
+// Contenu libre dans le panneau (vue par polluant) ; annule un chargement de fiche en cours.
+export function afficherContenuPanneau(html) {
+  requeteActuelle += 1;
+  ouvrirPanneau();
+  document.getElementById('panel-content').innerHTML = html;
+}
+
 export function initPanel() {
   document.getElementById('panel-close').addEventListener('click', fermerPanneau);
 }

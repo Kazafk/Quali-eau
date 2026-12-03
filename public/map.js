@@ -2,12 +2,16 @@ import { NO_DATA, SCORE_THRESHOLDS } from './scoring.js';
 import { joindreScoresSurGeojson, resolveCodeInsee } from './geo_join.js';
 import { afficherCommune, afficherCommuneSansDonnees, initPanel } from './panel.js';
 import { initRecherche } from './search.js';
+import {
+  centreFeature, indexerCommunes, joindreExpositionSurGeojson, legendeExpositionHtml, panneauPolluantHtml,
+} from './polluants.js';
 
 const CARTE_SCORES_URL = './data/carte_scores.json';
 // Épinglé au dernier commit ayant touché ce fichier (vérifié via l'API GitHub) plutôt
 // que la branche master mutable — évite qu'un changement amont (format, suppression)
 // casse silencieusement la carte en production.
 const GEOJSON_URL = 'https://raw.githubusercontent.com/gregoiredavid/france-geojson/45daa2d069a8da3ec4efb6672388fc3dc02e36e2/communes-version-simplifiee.geojson';
+const POLLUANTS_URL = './data/polluants';
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 let carteScores = null;
@@ -15,6 +19,10 @@ let geojson = null;
 let map = null;
 let indicateurActif = 'score_boisson';
 let chargementReussi = false;
+let indexPolluants = null;
+let indexCommunes = null;
+const cartesPolluants = new Map();
+let polluantActif = '';
 
 async function chargerDonnees() {
   const [reponseScores, reponseGeojson] = await Promise.all([
@@ -69,10 +77,77 @@ function activerIndicateur(indicateur) {
     return;
   }
   indicateurActif = indicateur;
+  polluantActif = '';
+  document.getElementById('select-polluant').value = '';
+  document.getElementById('select-polluant').classList.remove('active');
+  renderLegend();
   document.getElementById('btn-boisson').classList.toggle('active', indicateur === 'score_boisson');
   document.getElementById('btn-cosmetique').classList.toggle('active', indicateur === 'score_cosmetique');
   joindreScoresSurGeojson(geojson, carteScores, indicateurActif);
   map.getSource('communes').setData(geojson);
+}
+
+async function activerPolluant(id) {
+  if (!id) {
+    activerIndicateur(indicateurActif);
+    return;
+  }
+  const theme = indexPolluants.themes.find((t) => t.id === id);
+  if (!theme || !map || !map.getSource('communes')) return;
+  polluantActif = id;
+  const select = document.getElementById('select-polluant');
+  select.value = id;
+  select.classList.add('active');
+  document.getElementById('btn-boisson').classList.remove('active');
+  document.getElementById('btn-cosmetique').classList.remove('active');
+  try {
+    if (!cartesPolluants.has(id)) {
+      const reponse = await fetch(`${POLLUANTS_URL}/${id}.json`);
+      if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+      cartesPolluants.set(id, await reponse.json());
+    }
+  } catch (erreur) {
+    console.error(erreur);
+    afficherContenuPanneau('<p class="panel-erreur">Impossible de charger la carte de ce polluant. Réessayez plus tard.</p>');
+    return;
+  }
+  if (polluantActif !== id) return; // un autre choix a été fait pendant le chargement
+  const carte = cartesPolluants.get(id);
+  joindreExpositionSurGeojson(geojson, carte);
+  map.getSource('communes').setData(geojson);
+  document.getElementById('legend').innerHTML = legendeExpositionHtml(theme);
+  indexCommunes = indexCommunes || indexerCommunes(geojson);
+  afficherContenuPanneau(panneauPolluantHtml(theme, carte, indexCommunes));
+}
+
+async function initPolluants() {
+  const select = document.getElementById('select-polluant');
+  try {
+    const reponse = await fetch(`${POLLUANTS_URL}/index.json`);
+    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+    indexPolluants = await reponse.json();
+  } catch (erreur) {
+    console.error(erreur);
+    select.hidden = true; // la carte des scores reste utilisable sans la vue par polluant
+    return;
+  }
+  for (const theme of indexPolluants.themes) {
+    const option = document.createElement('option');
+    option.value = theme.id;
+    option.textContent = theme.nom;
+    select.appendChild(option);
+  }
+  select.addEventListener('change', () => activerPolluant(select.value));
+  document.getElementById('panel-content').addEventListener('click', (event) => {
+    const bouton = event.target.closest('.classement-commune');
+    if (!bouton) return;
+    const commune = indexCommunes && indexCommunes.get(bouton.dataset.code);
+    if (!commune) return;
+    const [lon, lat] = centreFeature(commune.feature);
+    centrerEtSelectionner(bouton.dataset.code, commune.nom, lon, lat);
+  });
+  const demande = new URLSearchParams(window.location.search).get('polluant');
+  if (demande) activerPolluant(demande);
 }
 
 function initBascule() {
@@ -116,6 +191,7 @@ function initCarte() {
     map.on('mouseenter', 'communes-fill', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'communes-fill', () => { map.getCanvas().style.cursor = ''; });
     chargementReussi = true;
+    initPolluants();
   });
 
   map.on('error', (e) => {

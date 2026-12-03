@@ -75,6 +75,25 @@ Les scores portent sur la période récente : une eau qui a dépassé une limite
 
 Exemple réel, réseau de Ternay : PFAS au-dessus de 0,1 µg/L jusqu'en octobre 2025, puis retour sous la limite après la mise en service d'un traitement sur charbons actifs.
 
+## 5 bis. Carte par polluant (vue nationale)
+
+Module `pipeline/vue_nationale.py`. Chaque fiche porte `exposition` : pour chaque polluant recherché, un niveau et la teneur moyenne de la période.
+
+| Niveau | Sens | Origine dans la fiche |
+|---|---|---|
+| 5 | Alerte en cours | motif de `diagnostic_sanitaire` (ou historique `en_cours`) |
+| 4 | Dépassement il y a moins de 2 ans | `historique` au statut `passe` ; plomb : alerte localisée |
+| 3 | Vigilance renforcée | `vigilance`, niveau `renforcee` |
+| 2 | Vigilance | `vigilance`, niveau `simple` |
+| 1 | Recherché, sans signal | valeur disponible sur la période |
+| absent | Non recherché | aucune mesure |
+
+- Douze thèmes : PFAS, pesticides (total, molécules, métabolites), nitrates, trihalométhanes, bromates, arsenic, plomb, cadmium, manganèse, nitrites, turbidité, bactériologie.
+- Le niveau est dérivé de la fiche : la carte ne peut pas contredire une fiche.
+- Sorties : `data/polluants/index.json` (décompte national par niveau, limite et repère de chaque thème) et `data/polluants/{id}.json` (commune → `[niveau, valeur]`, chargé à la demande).
+- Site : menu « Par polluant », légende avec décompte, liste des 100 communes les plus exposées ; lien direct `?polluant=pfas`.
+- Limites : réseau principal seulement ; liste triée par teneur et non par population.
+
 ## 6. Score Cosmétique & Lavage
 
 `0,45 × dureté + 0,25 × chlore total + 0,15 × pH + 0,15 × dépôts métalliques` (le plus bas de cuivre, fer, manganèse). La dureté vaut 100 entre 8 et 15 °f, puis baisse.

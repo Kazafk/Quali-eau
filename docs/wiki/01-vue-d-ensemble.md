@@ -29,7 +29,7 @@ data.gouv.fr (ZIP annuels DIS)
 fichiers DIS_PLV / DIS_RESULT / DIS_COM_UDI
         │  pipeline/compute_scores.py   (un score par réseau, puis par commune)
         ▼
-public/data/  (index.json, carte_scores.json, referentiel_polluants.json, communes/{code}.json)
+public/data/  (index.json, carte_scores.json, referentiel_polluants.json, communes/{code}.json, polluants/index.json, polluants/{id}.json)
         │  pipeline/check_output.py     (garde-fou + synthèse)
         ▼
 GitHub Pages  (index.html, map.js, panel.js, methodologie.html)
@@ -45,6 +45,7 @@ GitHub Pages  (index.html, map.js, panel.js, methodologie.html)
 | Fichier | Rôle |
 |---|---|
 | `pipeline/download_data.py` | Télécharge les ZIP annuels utiles à la fenêtre de calcul |
+| `pipeline/vue_nationale.py` | Niveau d'exposition par polluant et fichiers `data/polluants/` de la carte nationale |
 | `pipeline/dis_parser.py` | Lit prélèvements, résultats et référentiel commune ↔ réseau |
 | `pipeline/aggregation.py` | Moyenne pondérée dans le temps, valeurs sous la limite de quantification |
 | `pipeline/scoring.py` | Barèmes des sous-scores et condition de veto |
@@ -62,6 +63,7 @@ GitHub Pages  (index.html, map.js, panel.js, methodologie.html)
 | Champ | Contenu |
 |---|---|
 | `statut_donnees` | `complet` ou `indisponible` |
+| `exposition` | Par polluant recherché : `niveau` (1 à 5) et `valeur` moyenne ; alimente la carte par polluant |
 | `scores.boisson`, `scores.cosmetique` | Score, sous-scores, `veto_sanitaire` |
 | `diagnostic_sanitaire` | `veto_actif` et `motifs[]` (paramètre, valeur, limite, message) |
 | `vigilance[]` | Paramètre, valeur, repère, `niveau` (`simple` ou `renforcee`), constat, source |
