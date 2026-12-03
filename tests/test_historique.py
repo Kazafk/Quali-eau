@@ -90,6 +90,7 @@ def test_fiche_garde_la_memoire_et_le_score_en_tient_compte():
     # La fenêtre de calcul est de 365 jours (au moins 4 dates récentes) : les dépassements
     # de 2025 n'entrent plus dans la moyenne, mais l'historique les retient et retire des points.
     fiche = calculer_fiche_commune("69297", {"8847": PFAS_TERNAY}, [], DATE_REF)
+    sans_score = calculer_fiche_commune("69297", {"8847": PFAS_TERNAY[7:]}, [], DATE_REF)["scores"]["boisson"]["score"]
     assert fiche["scores"]["boisson"]["veto_sanitaire"] is False  # jamais d'alerte pour un dépassement passé
     entree = fiche["historique"][0]
     assert (entree["code_sandre"], entree["statut"], entree["nb_depassements"]) == ("8847", "passe", 6)
@@ -97,6 +98,7 @@ def test_fiche_garde_la_memoire_et_le_score_en_tient_compte():
     assert entree["penalite_score"] == 16.1
     assert entree["fin_penalite"] == "2027-10-17"
     assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 84
+    assert fiche["scores"]["boisson"]["points_memoire"] == sans_score - fiche["scores"]["boisson"]["score"] > 0
     sans_passe = calculer_fiche_commune("69297", {"8847": PFAS_TERNAY[7:]}, [], DATE_REF)
     assert sans_passe["historique"] == []
     assert sans_passe["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 96

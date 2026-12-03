@@ -466,12 +466,20 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         bact_en_alerte=bact_actif,
     )
     note_memoire = appliquer_memoire(historique, date_reference)
+    score_sans_memoire = _score_pondere_avec_veto(
+        [(s_securite, 0.55), (s_mineraux, 0.25), (s_gout, 0.20)],
+        veto_actif=veto, veto_composante=s_securite,
+    )
     if note_memoire is not None and s_securite is not None:
         s_securite = min(s_securite, note_memoire)
     score_boisson_val = _score_pondere_avec_veto(
         [(s_securite, 0.55), (s_mineraux, 0.25), (s_gout, 0.20)],
         veto_actif=veto, veto_composante=s_securite,
     )
+    # Points réellement perdus sur la note Boisson du fait de la mémoire (0 si
+    # une autre composante de sécurité était déjà plus basse).
+    points_memoire = (score_sans_memoire - score_boisson_val
+                      if score_boisson_val is not None and score_sans_memoire is not None else 0)
 
     # --- Cosmétique (§3.2) ---
     th, th_dispo = _valeur_disponible(mesures_par_parametre, "1345", fenetre, date_reference)
@@ -537,6 +545,7 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
             "boisson": {
                 "score": score_boisson_val,
                 "veto_sanitaire": veto,
+                "points_memoire": points_memoire,
                 "sous_scores": {
                     "securite_sanitaire": arrondi(s_securite) if s_securite is not None else None,
                     "mineraux_equilibre": arrondi(s_mineraux) if s_mineraux is not None else None,
