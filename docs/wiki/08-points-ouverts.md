@@ -38,6 +38,7 @@
 | Deuxième requête de revue | Les dix derniers paramètres n'ont eu qu'une requête au lieu de deux |
 | Métabolites du métazachlore 479M09 et 479M11 | Jugés préoccupants par l'EFSA, non suivis |
 | Sodium | Non lu ; c'est lui qui porte le signal « salinité et pression artérielle » |
+| TFA | PFAS à chaîne ultra-courte, absent de la somme des 20 réglementés ; non lu |
 | Somme des 4 PFAS | Non disponible ; le repère est appliqué à la somme des 20 |
 | Tests du site | Aucun test JavaScript ; fond de carte dépendant d'un dépôt tiers ; MapLibre épinglé sur la version majeure seulement |
 | Régression sur communes réelles | Jeu de test d'une cinquantaine de communes prévu, non fait |

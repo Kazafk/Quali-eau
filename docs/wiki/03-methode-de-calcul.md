@@ -65,11 +65,21 @@ Eau conforme, mais au-dessus d'un repère tiré de la littérature. Elle abaisse
 
 Un polluant déjà en alerte n'est pas répété en vigilance. Un statut « signal à surveiller » n'a aucun effet sur le score.
 
-## 5. Score Cosmétique & Lavage
+## 5. Historique sur 2 ans
+
+Les scores portent sur la période récente : une eau qui a dépassé une limite puis a été traitée retrouve un bon score. L'historique redonne la mémoire. Pour chaque paramètre soumis à un seuil d'alerte, il relit les mesures individuelles des 730 derniers jours et, s'il y a eu au moins un dépassement, affiche : le nombre de mesures concernées, la période, la valeur maximale, la dernière mesure, et si l'alerte est encore en cours ou si la valeur est revenue sous le seuil.
+
+- Paramètres suivis : bactériologie, nitrates, nitrites, arsenic, cadmium, PFAS, total des pesticides, molécules de pesticides, trihalométhanes, bromates.
+- Exclus : le plomb (traité par les alertes localisées) et les métabolites non pertinents (pas de limite de qualité).
+- **Aucun effet sur le score.**
+
+Exemple réel, réseau de Ternay : PFAS au-dessus de 0,1 µg/L jusqu'en octobre 2025, puis retour sous la limite après la mise en service d'un traitement sur charbons actifs.
+
+## 6. Score Cosmétique & Lavage
 
 `0,45 × dureté + 0,25 × chlore total + 0,15 × pH + 0,15 × dépôts métalliques` (le plus bas de cuivre, fer, manganèse). La dureté vaut 100 entre 8 et 15 °f, puis baisse.
 
-## 6. Recommandations
+## 7. Recommandations
 
 | Recommandation | Déclenchement |
 |---|---|
@@ -82,10 +92,10 @@ Un polluant déjà en alerte n'est pas répété en vigilance. Un statut « sign
 | Carafe (laisser reposer) | Chlore libre > 0,30 mg/L |
 | Traces métalliques | Fer > 200 µg/L ou cuivre > 0,5 mg/L |
 
-## 7. Classes
+## 8. Classes
 
 A : 80 à 100 · B : 60 à 79 · C : 40 à 59 · D : 20 à 39 · E : 0 à 19.
 
-## 8. Données partielles
+## 9. Données partielles
 
 Un sous-score absent est ignoré et les poids restants sont renormalisés. La fiche porte `donnees_partielles`. Une commune sans aucune mesure exploitable est « indisponible ».
