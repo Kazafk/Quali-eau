@@ -12,6 +12,8 @@ const CARTE_SCORES_URL = './data/carte_scores.json';
 // casse silencieusement la carte en production.
 const GEOJSON_URL = 'https://raw.githubusercontent.com/gregoiredavid/france-geojson/45daa2d069a8da3ec4efb6672388fc3dc02e36e2/communes-version-simplifiee.geojson';
 const POLLUANTS_URL = './data/polluants';
+const ZOOM_BORDURES_DEBUT = 7;
+const ZOOM_BORDURES_PLEIN = 9;
 const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 
 let carteScores = null;
@@ -185,7 +187,14 @@ function initCarte() {
       id: 'communes-line',
       type: 'line',
       source: 'communes',
-      paint: { 'line-color': '#ffffff', 'line-width': 0.3 },
+      // Bordures invisibles à l'échelle nationale (elles blanchissent la carte),
+      // puis progressivement visibles entre les zooms 7 et 9.
+      minzoom: ZOOM_BORDURES_DEBUT,
+      paint: {
+        'line-color': '#ffffff',
+        'line-width': ['interpolate', ['linear'], ['zoom'], ZOOM_BORDURES_DEBUT, 0.2, 11, 0.8],
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], ZOOM_BORDURES_DEBUT, 0, ZOOM_BORDURES_PLEIN, 1],
+      },
     });
     map.on('click', 'communes-fill', onClicCommune);
     map.on('mouseenter', 'communes-fill', () => { map.getCanvas().style.cursor = 'pointer'; });
