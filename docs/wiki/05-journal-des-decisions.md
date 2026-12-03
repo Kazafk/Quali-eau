@@ -31,7 +31,8 @@ Les choix de conception d'origine (scoring dual, site statique, carte nationale,
 | 17 | Vigilance graduée : « renforcée » à mi-chemin de la limite, « simple » repliée | 71 % des communes étaient en vigilance nitrates ; le repère est conservé, l'affichage hiérarchisé | [#8](https://github.com/Kazafk/Quali-eau/pull/8) |
 | 18 | Les trihalométhanes sont suivis : vigilance dès 20 µg/L, alerte au-delà de 100 µg/L | Sous-produits du chlore, non lus jusque-là | [#8](https://github.com/Kazafk/Quali-eau/pull/8) |
 | 19 | Les bromates sont suivis : alerte au-delà de 10 µg/L, pas de repère pour l'instant | Présents dans les fichiers ; constat de la revue et repère restent à rédiger | [#9](https://github.com/Kazafk/Quali-eau/pull/9) |
-| 20 | Wiki dans `docs/wiki/`, page du référentiel générée depuis le code | Rassembler spécifications, études et informations en un point d'entrée | cette PR |
+| 20 | Wiki dans `docs/wiki/`, page du référentiel générée depuis le code | Rassembler spécifications, études et informations en un point d'entrée | [#10](https://github.com/Kazafk/Quali-eau/pull/10) |
+| 21 | L'onglet Wiki de GitHub est une copie synchronisée de `docs/wiki/` | Le wiki GitHub n'a pas d'API et n'est pas accessible en écriture hors du dépôt ; un workflow le pousse par git, la source restant relue avec le code | [#11](https://github.com/Kazafk/Quali-eau/pull/11) |
 
 ## Décisions prises par défaut, à confirmer
 

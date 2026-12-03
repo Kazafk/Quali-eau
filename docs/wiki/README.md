@@ -33,6 +33,7 @@ Site : <https://kazafk.github.io/Quali-eau/> · Dépôt : <https://github.com/Ka
 
 - La page 4 est **générée** depuis `pipeline/precaution.py` (`python -m pipeline.generer_wiki`) ; un test échoue si elle n'est plus à jour.
 - Les autres pages sont écrites à la main. Toute pull request qui change la méthode, les données lues ou l'exploitation met à jour la page concernée et ajoute une ligne au [journal des décisions](05-journal-des-decisions.md).
+- L'onglet **Wiki** de GitHub est une copie de ce dossier, poussée par le workflow `sync-wiki.yml` à chaque fusion qui le modifie. Ne pas y écrire directement : la copie est écrasée.
 - Les chiffres de la page 6 viennent de la synthèse imprimée par le build de validation de chaque pull request.
 
 *État du wiki : 2 décembre 2026.*
