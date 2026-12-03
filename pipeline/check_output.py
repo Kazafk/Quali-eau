@@ -56,7 +56,8 @@ def resume(output_dir: str) -> str:
     classes = {"boisson": Counter(), "cosmetique": Counter()}
     recos, motifs = Counter(), Counter()
     n = vetos = localisees = ecart_reseaux = nb_en_vigilance = 0
-    vigilances, renforcees = Counter(), Counter()
+    vigilances, renforcees, historiques = Counter(), Counter(), Counter()
+    nb_historique_passe = 0
     nb_renforcee = 0
     nb_reseaux = Counter()
     temoins = {}
@@ -77,6 +78,10 @@ def resume(output_dir: str) -> str:
         )
         vetos += bool(scores["boisson"]["veto_sanitaire"])
         localisees += bool(fiche.get("alertes_localisees"))
+        passes = [h["parametre"] for h in fiche.get("historique", []) if h["statut"] == "passe"]
+        nb_historique_passe += bool(passes)
+        for parametre in passes:
+            historiques[parametre.split(" (code SANDRE")[0]] += 1
         for v in fiche.get("vigilance", []):
             vigilances[v["parametre"]] += 1
             if v.get("niveau") == "renforcee":
@@ -106,6 +111,9 @@ def resume(output_dir: str) -> str:
                   + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in vigilances.most_common()))
     lignes.append(f"  dont vigilance renforcée : {nb_renforcee} ({100 * nb_renforcee / n:.1f}%) — "
                   + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in renforcees.most_common()))
+    lignes.append(f"Communes avec un dépassement passé sur 24 mois, revenu sous le seuil : {nb_historique_passe} "
+                  f"({100 * nb_historique_passe / n:.1f}%) — "
+                  + ", ".join(f"{k} {v}" for k, v in historiques.most_common()))
     lignes.append("Recommandations : " + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in recos.most_common()))
     for code, nom in COMMUNES_TEMOINS.items():
         if code in temoins:

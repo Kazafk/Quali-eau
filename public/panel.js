@@ -107,6 +107,24 @@ export function vigilanceHtml(vigilances) {
     </div>`;
 }
 
+// Historique sur 24 mois : dépassements passés d'un seuil d'alerte. Les scores
+// ne portent que sur la période récente ; ce bloc rappelle ce qui s'est passé avant.
+export function historiqueHtml(historique) {
+  if (!historique || historique.length === 0) return '';
+  const items = historique.map((h) => {
+    const etat = h.statut === 'en_cours'
+      ? '<span class="historique-etat historique-en-cours">Alerte en cours</span>'
+      : '<span class="historique-etat historique-passe">Revenu sous le seuil</span>';
+    return `<li>${etat} ${echapperHtml(h.message)}</li>`;
+  }).join('');
+  return `
+    <details class="historique"${historique.some((h) => h.statut === 'passe') ? ' open' : ''}>
+      <summary>🕘 Historique sur 2 ans</summary>
+      <p>Dépassements relevés sur les 24 derniers mois. Les scores, eux, reflètent surtout les 12 derniers mois.</p>
+      <ul>${items}</ul>
+    </details>`;
+}
+
 function sectionRecommandations(titre, items) {
   if (!items || items.length === 0) return '';
   const html = items.map((r) => {
@@ -181,6 +199,7 @@ function rendreFiche(nom, codeInsee, fiche, codeReseau) {
     ${alertesLocaliseesHtml(donnees.alertes_localisees)}
     ${jaugeHtml('🥤 Boisson & Santé', donnees.scores.boisson.score, donnees.scores.boisson.sous_scores, donnees.scores.boisson.veto_sanitaire, donnees.diagnostic_sanitaire)}
     ${vigilanceHtml(donnees.vigilance)}
+    ${historiqueHtml(donnees.historique)}
     ${jaugeHtml('🧴 Cosmétique & Lavage', donnees.scores.cosmetique.score, donnees.scores.cosmetique.sous_scores, false)}
     ${recommandationsHtml(donnees.recommandations)}`;
   contenu.innerHTML = `${entete}${selecteurReseauxHtml(fiche, selection)}${corps}`;

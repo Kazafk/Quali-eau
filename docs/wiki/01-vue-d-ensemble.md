@@ -13,6 +13,7 @@ Chaque fiche communale affiche aussi :
 
 - une **alerte sanitaire** quand une limite réglementaire est dépassée, avec le paramètre, la valeur et la limite ;
 - une **vigilance** quand l'eau est conforme mais au-dessus d'un repère de précaution tiré de la littérature scientifique ;
+- un **historique sur 2 ans** des dépassements, y compris ceux qui ont été résolus depuis ;
 - une **alerte localisée** pour un dépassement isolé de plomb ;
 - des **recommandations** (filtration, adoucisseur, précautions nourrissons) ;
 - le détail par **réseau de distribution** quand la commune en a plusieurs.
@@ -48,6 +49,7 @@ GitHub Pages  (index.html, map.js, panel.js, methodologie.html)
 | `pipeline/aggregation.py` | Moyenne pondérée dans le temps, valeurs sous la limite de quantification |
 | `pipeline/scoring.py` | Barèmes des sous-scores et condition de veto |
 | `pipeline/precaution.py` | Référentiel des polluants, repères de précaution, calcul de la vigilance |
+| `pipeline/historique.py` | Historique des dépassements sur 24 mois |
 | `pipeline/recommendations.py`, `cost_estimate.py` | Recommandations et estimations de coût |
 | `pipeline/compute_scores.py` | Orchestration : fiche par réseau, assemblage par commune, écriture des JSON |
 | `pipeline/check_output.py` | Refuse de publier un jeu cassé ; imprime la synthèse nationale |
@@ -63,6 +65,7 @@ GitHub Pages  (index.html, map.js, panel.js, methodologie.html)
 | `scores.boisson`, `scores.cosmetique` | Score, sous-scores, `veto_sanitaire` |
 | `diagnostic_sanitaire` | `veto_actif` et `motifs[]` (paramètre, valeur, limite, message) |
 | `vigilance[]` | Paramètre, valeur, repère, `niveau` (`simple` ou `renforcee`), constat, source |
+| `historique[]` | Paramètres ayant dépassé leur seuil d'alerte sur 24 mois : nombre de mesures, période, maximum, dernière mesure, `statut` (`passe` ou `en_cours`) |
 | `alertes_localisees[]` | Dépassement isolé de plomb : valeur, date, réseau |
 | `recommandations[]` | Type, texte, estimation de coût éventuelle |
 | `reseau_principal`, `reseaux[]` | Réseaux de la commune ; les réseaux secondaires embarquent leurs propres scores |

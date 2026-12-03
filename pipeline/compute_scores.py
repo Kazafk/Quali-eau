@@ -187,6 +187,27 @@ NOMS_PESTICIDES = {
 }
 
 
+def parametres_historique() -> list:
+    """Paramètres suivis par l'historique sur 24 mois (pipeline/historique.py),
+    avec le seuil d'alerte du site : (code, nom, unité, seuil). Le plomb en est
+    exclu (alertes localisées), ainsi que les métabolites non pertinents, qui
+    n'ont pas de limite de qualité."""
+    parametres = [
+        ("1340", "Nitrates", "mg/L", 50.0),
+        ("1339", "Nitrites", "mg/L", 0.1),
+        ("1369", "Arsenic", "µg/L", METAUX_LQ["1369"]),
+        ("1388", "Cadmium", "µg/L", METAUX_LQ["1388"]),
+        ("8847", "PFAS (somme de 20 substances)", "µg/L", 0.1),
+        ("6276", "Total des pesticides", "µg/L", 0.5),
+        (CODE_THM, "Trihalométhanes (4 substances)", "µg/L", LIMITE_QUALITE_THM),
+        (CODE_BROMATES, "Bromates", "µg/L", LIMITE_QUALITE_BROMATES),
+    ]
+    for code in PESTICIDE_CODES:
+        nom = NOMS_PESTICIDES.get(code, f"Pesticide (code SANDRE {code})")
+        parametres.append((code, nom, "µg/L", LIMITE_QUALITE_PESTICIDE))
+    return parametres
+
+
 def _fr(valeur: float) -> str:
     """Nombre au format français, 3 chiffres significatifs (0.123 -> '0,123')."""
     return f"{valeur:.3g}".replace(".", ",")
@@ -524,12 +545,18 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         },
         "diagnostic_sanitaire": diagnostic_sanitaire,
         "vigilance": vigilance,
+        "historique": construire_historique(
+            mesures_par_parametre, historique_bacterio, parametres_historique(), date_reference,
+            codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},
+            bact_en_alerte=bact_actif,
+        ),
         "alertes_localisees": alertes_localisees,
         "recommandations": recommandations,
     }
 
 
 from pipeline.precaution import evaluer_vigilance, referentiel_public
+from pipeline.historique import construire_historique
 from pipeline.dis_parser import (
     ReseauRef, load_udi_reseaux, charger_prelevements_multi, iter_mesures_avec_prelevement_multi,
 )
