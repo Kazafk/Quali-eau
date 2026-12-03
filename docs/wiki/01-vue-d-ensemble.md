@@ -65,7 +65,7 @@ GitHub Pages  (index.html, map.js, panel.js, methodologie.html)
 | `scores.boisson`, `scores.cosmetique` | Score, sous-scores, `veto_sanitaire` |
 | `diagnostic_sanitaire` | `veto_actif` et `motifs[]` (paramètre, valeur, limite, message) |
 | `vigilance[]` | Paramètre, valeur, repère, `niveau` (`simple` ou `renforcee`), constat, source |
-| `historique[]` | Paramètres ayant dépassé leur seuil d'alerte sur 24 mois : nombre de mesures, période, maximum, dernière mesure, `statut` (`passe` ou `en_cours`) |
+| `historique[]` | Paramètres ayant dépassé leur seuil d'alerte sur 24 mois : nombre de mesures, période, maximum, dernière mesure, `statut` (`passe` ou `en_cours`), `penalite_score` et `fin_penalite` |
 | `alertes_localisees[]` | Dépassement isolé de plomb : valeur, date, réseau |
 | `recommandations[]` | Type, texte, estimation de coût éventuelle |
 | `reseau_principal`, `reseaux[]` | Réseaux de la commune ; les réseaux secondaires embarquent leurs propres scores |

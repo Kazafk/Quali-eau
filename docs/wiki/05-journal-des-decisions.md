@@ -34,12 +34,14 @@ Les choix de conception d'origine (scoring dual, site statique, carte nationale,
 | 20 | Wiki dans `docs/wiki/`, page du référentiel générée depuis le code | Rassembler spécifications, études et informations en un point d'entrée | [#10](https://github.com/Kazafk/Quali-eau/pull/10) |
 | 21 | L'onglet Wiki de GitHub est une copie synchronisée de `docs/wiki/` | Le wiki GitHub n'a pas d'API et n'est pas accessible en écriture hors du dépôt ; un workflow le pousse par git, la source restant relue avec le code | [#11](https://github.com/Kazafk/Quali-eau/pull/11) |
 | 22 | Historique des dépassements sur 24 mois, informatif, sans effet sur le score | Les communes du sud de Lyon, en dépassement PFAS jusqu'à fin 2025 puis traitées, s'affichaient sans trace de ce passé | [#12](https://github.com/Kazafk/Quali-eau/pull/12) |
+| 23 | Un dépassement passé retire des points de sécurité, de façon dégressive sur 24 mois | Demande : sensibiliser aux pollutions récentes et pas seulement à l'instant présent | [#13](https://github.com/Kazafk/Quali-eau/pull/13) |
 
 ## Décisions prises par défaut, à confirmer
 
 Ces choix ont été faits sans arbitrage explicite et peuvent être revus.
 
 - **Historique** : il compte les mesures individuelles au-dessus du seuil, alors que l'alerte porte sur la moyenne pondérée ; un dépassement ponctuel peut donc figurer à l'historique sans qu'il y ait jamais eu d'alerte.
+- **Barème de la pénalité mémoire** : 40 points au plus, persistance pleine dès une mesure sur deux, décroissance linéaire. Choix de calibrage, pas un barème publié.
 - **Seuil « à mi-chemin »** de la vigilance renforcée : règle d'affichage, pas un seuil publié.
 - **Repère turbidité à 0,5 NFU** : référence de qualité en sortie de traitement, faute de seuil dans la littérature.
 - **PFAS** : le repère de 4 ng/L vise la somme de 4 PFAS ; il est appliqué à la somme des 20, seule disponible.

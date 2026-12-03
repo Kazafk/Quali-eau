@@ -1,4 +1,4 @@
-"""Historique des dépassements sur 24 mois (informatif, sans effet sur le score)."""
+"""Historique des dépassements sur 24 mois, et pénalité « mémoire » sur le score."""
 from datetime import date, timedelta
 
 from pipeline.compute_scores import calculer_fiche_commune, parametres_historique
@@ -86,16 +86,20 @@ def test_plomb_et_metabolites_non_pertinents_absents_de_l_historique():
     assert {"1340", "1339", "1369", "1388", "8847", "6276", "2036", "1751", "7717"} <= codes
 
 
-def test_fiche_garde_la_memoire_sans_changer_le_score():
+def test_fiche_garde_la_memoire_et_le_score_en_tient_compte():
     # La fenêtre de calcul est de 365 jours (au moins 4 dates récentes) : les dépassements
-    # de 2025 n'entrent plus dans le score, mais figurent dans l'historique.
+    # de 2025 n'entrent plus dans la moyenne, mais l'historique les retient et retire des points.
     fiche = calculer_fiche_commune("69297", {"8847": PFAS_TERNAY}, [], DATE_REF)
-    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False
-    assert [(h["code_sandre"], h["statut"], h["nb_depassements"]) for h in fiche["historique"]] == [
-        ("8847", "passe", 6)]
+    assert fiche["scores"]["boisson"]["veto_sanitaire"] is False  # jamais d'alerte pour un dépassement passé
+    entree = fiche["historique"][0]
+    assert (entree["code_sandre"], entree["statut"], entree["nb_depassements"]) == ("8847", "passe", 6)
+    # 40 × min(1, 2 × 6/13) × (1 − 412/730) = 16,1 points ; s'efface 730 jours après le 17/10/2025.
+    assert entree["penalite_score"] == 16.1
+    assert entree["fin_penalite"] == "2027-10-17"
+    assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 84
     sans_passe = calculer_fiche_commune("69297", {"8847": PFAS_TERNAY[7:]}, [], DATE_REF)
     assert sans_passe["historique"] == []
-    assert sans_passe["scores"] == fiche["scores"]
+    assert sans_passe["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 96
 
 
 def test_fiche_en_alerte_historique_en_cours():
@@ -103,3 +107,48 @@ def test_fiche_en_alerte_historique_en_cours():
     fiche = calculer_fiche_commune("99999", {"1340": recentes}, [], DATE_REF)
     assert fiche["scores"]["boisson"]["veto_sanitaire"] is True
     assert [(h["code_sandre"], h["statut"]) for h in fiche["historique"]] == [("1340", "en_cours")]
+
+
+def test_penalite_memoire_maximale_juste_apres_un_depassement_persistant():
+    from pipeline.historique import penalite_memoire
+    assert penalite_memoire(10, 20, 0) == 40.0     # une mesure sur deux, hier : sécurité ramenée à 60
+    assert penalite_memoire(20, 20, 0) == 40.0     # la persistance plafonne à 1
+
+
+def test_penalite_memoire_decroit_lineairement_et_s_annule_a_24_mois():
+    from pipeline.historique import penalite_memoire
+    assert penalite_memoire(10, 20, 365) == 20.0
+    assert penalite_memoire(10, 20, 730) == 0.0
+    assert penalite_memoire(10, 20, 900) == 0.0
+
+
+def test_penalite_memoire_faible_pour_un_depassement_isole():
+    from pipeline.historique import penalite_memoire
+    assert penalite_memoire(1, 20, 0) == 4.0
+    assert penalite_memoire(0, 20, 0) == 0.0
+
+
+def test_la_memoire_ne_penalise_pas_une_alerte_en_cours_et_retient_la_plus_forte_penalite():
+    from pipeline.historique import appliquer_memoire
+    entrees = [
+        {"statut": "en_cours", "nb_depassements": 5, "nb_mesures": 5, "jours_depuis_dernier_depassement": 3,
+         "dernier_depassement": "2026-11-30"},
+        {"statut": "passe", "nb_depassements": 10, "nb_mesures": 20, "jours_depuis_dernier_depassement": 365,
+         "dernier_depassement": "2025-12-03"},
+        {"statut": "passe", "nb_depassements": 1, "nb_mesures": 20, "jours_depuis_dernier_depassement": 0,
+         "dernier_depassement": "2026-12-03"},
+    ]
+    assert appliquer_memoire(entrees, DATE_REF) == 80.0
+    assert [e["penalite_score"] for e in entrees] == [0, 20.0, 4.0]
+    assert appliquer_memoire([entrees[0]], DATE_REF) is None
+
+
+def test_la_memoire_ne_remonte_jamais_un_score():
+    # Nitrates à 30 mg/L aujourd'hui (note de précaution ~77) et un dépassement isolé ancien :
+    # la pénalité mémoire, plus faible, ne change rien.
+    mesures = [_m(55.0, "2025-01-10")] + [_m(30.0, (DATE_REF - timedelta(days=j)).isoformat())
+                                           for j in (20, 60, 100, 140, 180)]
+    avec = calculer_fiche_commune("99999", {"1340": mesures}, [], DATE_REF)
+    sans = calculer_fiche_commune("99999", {"1340": mesures[1:]}, [], DATE_REF)
+    assert avec["historique"][0]["penalite_score"] < 1
+    assert avec["scores"]["boisson"]["score"] == sans["scores"]["boisson"]["score"]

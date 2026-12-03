@@ -458,6 +458,16 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
     vigilance, _ = evaluer_vigilance(
         valeurs_precaution, codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},
     )
+    # --- Mémoire : un dépassement revenu sous le seuil pèse encore sur la
+    # sécurité, de moins en moins, pendant 24 mois (pipeline/historique.py). ---
+    historique = construire_historique(
+        mesures_par_parametre, historique_bacterio, parametres_historique(), date_reference,
+        codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},
+        bact_en_alerte=bact_actif,
+    )
+    note_memoire = appliquer_memoire(historique, date_reference)
+    if note_memoire is not None and s_securite is not None:
+        s_securite = min(s_securite, note_memoire)
     score_boisson_val = _score_pondere_avec_veto(
         [(s_securite, 0.55), (s_mineraux, 0.25), (s_gout, 0.20)],
         veto_actif=veto, veto_composante=s_securite,
@@ -545,18 +555,14 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         },
         "diagnostic_sanitaire": diagnostic_sanitaire,
         "vigilance": vigilance,
-        "historique": construire_historique(
-            mesures_par_parametre, historique_bacterio, parametres_historique(), date_reference,
-            codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},
-            bact_en_alerte=bact_actif,
-        ),
+        "historique": historique,
         "alertes_localisees": alertes_localisees,
         "recommandations": recommandations,
     }
 
 
 from pipeline.precaution import evaluer_vigilance, referentiel_public
-from pipeline.historique import construire_historique
+from pipeline.historique import appliquer_memoire, construire_historique
 from pipeline.dis_parser import (
     ReseauRef, load_udi_reseaux, charger_prelevements_multi, iter_mesures_avec_prelevement_multi,
 )
