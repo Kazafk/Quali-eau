@@ -115,12 +115,15 @@ export function historiqueHtml(historique) {
     const etat = h.statut === 'en_cours'
       ? '<span class="historique-etat historique-en-cours">Alerte en cours</span>'
       : '<span class="historique-etat historique-passe">Revenu sous le seuil</span>';
-    return `<li>${etat} ${echapperHtml(h.message)}</li>`;
+    const penalite = h.penalite_score >= 0.5
+      ? ` <em>Pèse encore ${echapperHtml(formaterNombre(Math.round(h.penalite_score)))} point${Math.round(h.penalite_score) > 1 ? 's' : ''} sur le score de sécurité, de moins en moins jusqu'au ${echapperHtml(formaterDate(h.fin_penalite))}.</em>`
+      : '';
+    return `<li>${etat} ${echapperHtml(h.message)}${penalite}</li>`;
   }).join('');
   return `
     <details class="historique"${historique.some((h) => h.statut === 'passe') ? ' open' : ''}>
       <summary>🕘 Historique sur 2 ans</summary>
-      <p>Dépassements relevés sur les 24 derniers mois. Les scores, eux, reflètent surtout les 12 derniers mois.</p>
+      <p>Dépassements relevés sur les 24 derniers mois. Un dépassement revenu sous le seuil retire encore des points, de moins en moins avec le temps.</p>
       <ul>${items}</ul>
     </details>`;
 }

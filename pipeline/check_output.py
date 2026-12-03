@@ -57,7 +57,8 @@ def resume(output_dir: str) -> str:
     recos, motifs = Counter(), Counter()
     n = vetos = localisees = ecart_reseaux = nb_en_vigilance = 0
     vigilances, renforcees, historiques = Counter(), Counter(), Counter()
-    nb_historique_passe = 0
+    nb_historique_passe = nb_penalite_5 = nb_penalite_15 = 0
+    nb_points_memoire = nb_classe_memoire = somme_points_memoire = 0
     nb_renforcee = 0
     nb_reseaux = Counter()
     temoins = {}
@@ -78,6 +79,17 @@ def resume(output_dir: str) -> str:
         )
         vetos += bool(scores["boisson"]["veto_sanitaire"])
         localisees += bool(fiche.get("alertes_localisees"))
+        pts = scores["boisson"].get("points_memoire") or 0
+        if pts >= 1:
+            nb_points_memoire += 1
+            somme_points_memoire += pts
+            if _classe(scores["boisson"]["score"]) != _classe(scores["boisson"]["score"] + pts):
+                nb_classe_memoire += 1
+        penalite = max((h.get("penalite_score", 0) for h in fiche.get("historique", [])), default=0)
+        if penalite >= 5:
+            nb_penalite_5 += 1
+        if penalite >= 15:
+            nb_penalite_15 += 1
         passes = [h["parametre"] for h in fiche.get("historique", []) if h["statut"] == "passe"]
         nb_historique_passe += bool(passes)
         for parametre in passes:
@@ -114,6 +126,11 @@ def resume(output_dir: str) -> str:
     lignes.append(f"Communes avec un dépassement passé sur 24 mois, revenu sous le seuil : {nb_historique_passe} "
                   f"({100 * nb_historique_passe / n:.1f}%) — "
                   + ", ".join(f"{k} {v}" for k, v in historiques.most_common()))
+    lignes.append(f"  pénalité mémoire d'au moins 5 points : {nb_penalite_5} ({100 * nb_penalite_5 / n:.1f}%) ; "
+                  f"d'au moins 15 points : {nb_penalite_15} ({100 * nb_penalite_15 / n:.1f}%)")
+    lignes.append(f"  note Boisson réellement abaissée par la mémoire : {nb_points_memoire} communes "
+                  f"({100 * nb_points_memoire / n:.1f}%), {somme_points_memoire / max(nb_points_memoire, 1):.1f} points "
+                  f"en moyenne ; changent de classe : {nb_classe_memoire}")
     lignes.append("Recommandations : " + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in recos.most_common()))
     for code, nom in COMMUNES_TEMOINS.items():
         if code in temoins:

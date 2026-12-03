@@ -71,7 +71,7 @@ Les scores portent sur la période récente : une eau qui a dépassé une limite
 
 - Paramètres suivis : bactériologie, nitrates, nitrites, arsenic, cadmium, PFAS, total des pesticides, molécules de pesticides, trihalométhanes, bromates.
 - Exclus : le plomb (traité par les alertes localisées) et les métabolites non pertinents (pas de limite de qualité).
-- **Aucun effet sur le score.**
+- **Effet sur le score (« mémoire »).** Un dépassement revenu sous le seuil retire encore des points de sécurité : `pénalité = 30 × persistance × (1 − ancienneté / 730 jours)`, retranchée de la note de sécurité (elle s'ajoute donc à une éventuelle vigilance). La persistance vaut `min(1, 2 × part des mesures en dépassement)` ; l'ancienneté est celle du dernier dépassement. Au plus 30 points de sécurité juste après un dépassement persistant (16,5 points sur la note Boisson), 3 points au plus pour une mesure isolée sur vingt, plus rien au bout de 24 mois. Jamais d'alerte ; pas de cumul avec une alerte en cours, ni avec la règle bactériologique « incident résolu » (note 50) quand elle s'applique déjà. La fiche affiche les points retirés et la date d'effacement.
 
 Exemple réel, réseau de Ternay : PFAS au-dessus de 0,1 µg/L jusqu'en octobre 2025, puis retour sous la limite après la mise en service d'un traitement sur charbons actifs.
 

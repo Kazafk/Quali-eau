@@ -458,10 +458,32 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
     vigilance, _ = evaluer_vigilance(
         valeurs_precaution, codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},
     )
+    # --- Mémoire : un dépassement revenu sous le seuil pèse encore sur la
+    # sécurité, de moins en moins, pendant 24 mois (pipeline/historique.py). ---
+    historique = construire_historique(
+        mesures_par_parametre, historique_bacterio, parametres_historique(), date_reference,
+        codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},
+        bact_en_alerte=bact_actif,
+    )
+    note_memoire = appliquer_memoire(
+        historique, date_reference, bacterio_deja_penalisee=p_bact is not None and p_bact < 100,
+        alerte_en_cours=veto)
+    score_sans_memoire = _score_pondere_avec_veto(
+        [(s_securite, 0.55), (s_mineraux, 0.25), (s_gout, 0.20)],
+        veto_actif=veto, veto_composante=s_securite,
+    )
+    if note_memoire is not None and s_securite is not None:
+        # Retranchée (et non « min ») : sinon elle disparaît derrière la note de
+        # précaution, déjà plus basse dans la plupart des communes concernées.
+        s_securite = max(0.0, s_securite - (100.0 - note_memoire))
     score_boisson_val = _score_pondere_avec_veto(
         [(s_securite, 0.55), (s_mineraux, 0.25), (s_gout, 0.20)],
         veto_actif=veto, veto_composante=s_securite,
     )
+    # Points réellement perdus sur la note Boisson du fait de la mémoire (arrondis
+    # et pondération compris).
+    points_memoire = (score_sans_memoire - score_boisson_val
+                      if score_boisson_val is not None and score_sans_memoire is not None else 0)
 
     # --- Cosmétique (§3.2) ---
     th, th_dispo = _valeur_disponible(mesures_par_parametre, "1345", fenetre, date_reference)
@@ -527,6 +549,7 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
             "boisson": {
                 "score": score_boisson_val,
                 "veto_sanitaire": veto,
+                "points_memoire": points_memoire,
                 "sous_scores": {
                     "securite_sanitaire": arrondi(s_securite) if s_securite is not None else None,
                     "mineraux_equilibre": arrondi(s_mineraux) if s_mineraux is not None else None,
@@ -545,18 +568,14 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         },
         "diagnostic_sanitaire": diagnostic_sanitaire,
         "vigilance": vigilance,
-        "historique": construire_historique(
-            mesures_par_parametre, historique_bacterio, parametres_historique(), date_reference,
-            codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},
-            bact_en_alerte=bact_actif,
-        ),
+        "historique": historique,
         "alertes_localisees": alertes_localisees,
         "recommandations": recommandations,
     }
 
 
 from pipeline.precaution import evaluer_vigilance, referentiel_public
-from pipeline.historique import construire_historique
+from pipeline.historique import appliquer_memoire, construire_historique
 from pipeline.dis_parser import (
     ReseauRef, load_udi_reseaux, charger_prelevements_multi, iter_mesures_avec_prelevement_multi,
 )
