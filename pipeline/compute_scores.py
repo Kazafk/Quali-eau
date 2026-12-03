@@ -465,6 +465,27 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},
         bact_en_alerte=bact_actif,
     )
+    # --- Exposition par polluant (vue nationale, pipeline/vue_nationale.py) ---
+    valeurs_theme = {}
+    for ident, valeur, dispo in (
+        ("pfas", pfas_total, pfas_dispo), ("nitrates", nitrates, nitrates_dispo),
+        ("nitrites", nitrites, nitrites_dispo), ("bromates", bromates, bromates_dispo),
+        ("pesticides", pesticide_total if pesticide_total_dispo else max(
+            pesticide_molecule_max or 0.0, *(
+                _valeur_disponible(mesures_par_parametre, c, fenetre, date_reference)[0] or 0.0
+                for c in METABOLITES_NON_PERTINENTS)),
+         pesticide_total_dispo or molecule_dispo or non_pertinent_dispo),
+        ("bacteriologie", None, bool(historique_fenetre)),
+    ):
+        if dispo:
+            valeurs_theme[ident] = valeur
+    for ident in ("trihalomethanes", "arsenic", "plomb", "cadmium", "manganese", "turbidite"):
+        if ident in valeurs_precaution:
+            valeurs_theme[ident] = valeurs_precaution[ident]
+    exposition = evaluer_exposition(
+        valeurs_theme, diagnostic_sanitaire["motifs"], vigilance, historique,
+        alertes_localisees, codes_pesticides=PESTICIDE_CODES)
+
     note_memoire = appliquer_memoire(
         historique, date_reference, bacterio_deja_penalisee=p_bact is not None and p_bact < 100,
         alerte_en_cours=veto)
@@ -569,6 +590,7 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         "diagnostic_sanitaire": diagnostic_sanitaire,
         "vigilance": vigilance,
         "historique": historique,
+        "exposition": exposition,
         "alertes_localisees": alertes_localisees,
         "recommandations": recommandations,
     }
@@ -576,6 +598,7 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
 
 from pipeline.precaution import evaluer_vigilance, referentiel_public
 from pipeline.historique import appliquer_memoire, construire_historique
+from pipeline.vue_nationale import ecrire_vue_nationale, evaluer_exposition
 from pipeline.dis_parser import (
     ReseauRef, load_udi_reseaux, charger_prelevements_multi, iter_mesures_avec_prelevement_multi,
 )
@@ -779,6 +802,8 @@ def main(raw_dir: str, output_dir: str, date_reference: date | None = None) -> N
     carte_scores = construire_carte_scores(fiches)
     with open(os.path.join(output_dir, "referentiel_polluants.json"), "w", encoding="utf-8") as f:
         json.dump(referentiel_public(), f, ensure_ascii=False, indent=2)
+
+    ecrire_vue_nationale(fiches, output_dir)
 
     with open(os.path.join(output_dir, "carte_scores.json"), "w", encoding="utf-8") as f:
         json.dump(carte_scores, f, ensure_ascii=False, indent=2)

@@ -35,6 +35,7 @@ Les choix de conception d'origine (scoring dual, site statique, carte nationale,
 | 21 | L'onglet Wiki de GitHub est une copie synchronisée de `docs/wiki/` | Le wiki GitHub n'a pas d'API et n'est pas accessible en écriture hors du dépôt ; un workflow le pousse par git, la source restant relue avec le code | [#11](https://github.com/Kazafk/Quali-eau/pull/11) |
 | 22 | Historique des dépassements sur 24 mois, informatif, sans effet sur le score | Les communes du sud de Lyon, en dépassement PFAS jusqu'à fin 2025 puis traitées, s'affichaient sans trace de ce passé | [#12](https://github.com/Kazafk/Quali-eau/pull/12) |
 | 23 | Un dépassement passé retire des points de sécurité, de façon dégressive sur 24 mois | Demande : sensibiliser aux pollutions récentes et pas seulement à l'instant présent | [#13](https://github.com/Kazafk/Quali-eau/pull/13) |
+| 24 | Carte nationale par polluant, à six niveaux dérivés des fiches | Demande : voir quelles communes sont exposées à un polluant donné (PFAS, etc.) | [#14](https://github.com/Kazafk/Quali-eau/pull/14) |
 
 ## Décisions prises par défaut, à confirmer
 
