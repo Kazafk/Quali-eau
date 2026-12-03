@@ -12,7 +12,8 @@ def test_lien_entre_pages_devient_un_nom_de_page():
 
 def test_lien_vers_le_depot_devient_absolu():
     assert convertir_lien("../veille-scientifique.md") == f"{URL_DEPOT}/docs/veille-scientifique.md"
-    assert convertir_lien("../../SPECIFICATION.md") == f"{URL_DEPOT}/SPECIFICATION.md"
+    assert convertir_lien("../../README.md") == f"{URL_DEPOT}/README.md"
+    assert convertir_lien("../archive/SPECIFICATION-v1.5.0.md") == f"{URL_DEPOT}/docs/archive/SPECIFICATION-v1.5.0.md"
     assert convertir_lien("../superpowers/specs/x.md") == f"{URL_DEPOT}/docs/superpowers/specs/x.md"
 
 

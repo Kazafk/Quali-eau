@@ -204,7 +204,7 @@ Quali'eau/
 │       ├── carte_scores.json    # Scores par commune pour la carte nationale
 │       └── communes/            # ~35 000 fiches JSON communales individuelles
 ├── tests/                       # Unit tests (pytest) pour le moteur de calcul
-├── SPECIFICATION.md             # Spécifications techniques et algorithmiques détaillées
+├── docs/archive/SPECIFICATION-v1.5.0.md  # Spécification d'origine, archivée (les « § » du code y renvoient)
 └── README.md                    # Documentation générale du projet
 ```
 
