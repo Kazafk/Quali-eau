@@ -41,7 +41,7 @@ Les choix de conception d'origine (scoring dual, site statique, carte nationale,
 Ces choix ont été faits sans arbitrage explicite et peuvent être revus.
 
 - **Historique** : il compte les mesures individuelles au-dessus du seuil, alors que l'alerte porte sur la moyenne pondérée ; un dépassement ponctuel peut donc figurer à l'historique sans qu'il y ait jamais eu d'alerte.
-- **Barème de la pénalité mémoire** : 40 points au plus, persistance pleine dès une mesure sur deux, décroissance linéaire. Choix de calibrage, pas un barème publié.
+- **Barème de la pénalité mémoire** : 30 points de sécurité au plus, retranchés (et non un plafond : un plafond n'abaissait que 844 communes de 2,5 points en moyenne), persistance pleine dès une mesure sur deux, décroissance linéaire. Choix de calibrage, pas un barème publié.
 - **Seuil « à mi-chemin »** de la vigilance renforcée : règle d'affichage, pas un seuil publié.
 - **Repère turbidité à 0,5 NFU** : référence de qualité en sortie de traitement, faute de seuil dans la littérature.
 - **PFAS** : le repère de 4 ng/L vise la somme de 4 PFAS ; il est appliqué à la somme des 20, seule disponible.

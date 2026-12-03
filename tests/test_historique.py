@@ -94,8 +94,8 @@ def test_fiche_garde_la_memoire_et_le_score_en_tient_compte():
     assert fiche["scores"]["boisson"]["veto_sanitaire"] is False  # jamais d'alerte pour un dépassement passé
     entree = fiche["historique"][0]
     assert (entree["code_sandre"], entree["statut"], entree["nb_depassements"]) == ("8847", "passe", 6)
-    # 40 × min(1, 2 × 6/13) × (1 − 412/730) = 16,1 points ; s'efface 730 jours après le 17/10/2025.
-    assert entree["penalite_score"] == 16.1
+    # 30 × min(1, 2 × 6/13) × (1 − 412/730) = 12,1 points ; s'efface 730 jours après le 17/10/2025.
+    assert entree["penalite_score"] == 12.1
     assert entree["fin_penalite"] == "2027-10-17"
     assert fiche["scores"]["boisson"]["sous_scores"]["securite_sanitaire"] == 84
     assert fiche["scores"]["boisson"]["points_memoire"] == sans_score - fiche["scores"]["boisson"]["score"] > 0
@@ -113,20 +113,20 @@ def test_fiche_en_alerte_historique_en_cours():
 
 def test_penalite_memoire_maximale_juste_apres_un_depassement_persistant():
     from pipeline.historique import penalite_memoire
-    assert penalite_memoire(10, 20, 0) == 40.0     # une mesure sur deux, hier : sécurité ramenée à 60
-    assert penalite_memoire(20, 20, 0) == 40.0     # la persistance plafonne à 1
+    assert penalite_memoire(10, 20, 0) == 30.0     # une mesure sur deux, hier
+    assert penalite_memoire(20, 20, 0) == 30.0     # la persistance plafonne à 1
 
 
 def test_penalite_memoire_decroit_lineairement_et_s_annule_a_24_mois():
     from pipeline.historique import penalite_memoire
-    assert penalite_memoire(10, 20, 365) == 20.0
+    assert penalite_memoire(10, 20, 365) == 15.0
     assert penalite_memoire(10, 20, 730) == 0.0
     assert penalite_memoire(10, 20, 900) == 0.0
 
 
 def test_penalite_memoire_faible_pour_un_depassement_isole():
     from pipeline.historique import penalite_memoire
-    assert penalite_memoire(1, 20, 0) == 4.0
+    assert penalite_memoire(1, 20, 0) == 3.0
     assert penalite_memoire(0, 20, 0) == 0.0
 
 
@@ -140,17 +140,30 @@ def test_la_memoire_ne_penalise_pas_une_alerte_en_cours_et_retient_la_plus_forte
         {"statut": "passe", "nb_depassements": 1, "nb_mesures": 20, "jours_depuis_dernier_depassement": 0,
          "dernier_depassement": "2026-12-03"},
     ]
-    assert appliquer_memoire(entrees, DATE_REF) == 80.0
-    assert [e["penalite_score"] for e in entrees] == [0, 20.0, 4.0]
+    assert appliquer_memoire(entrees, DATE_REF) == 85.0
+    assert [e["penalite_score"] for e in entrees] == [0, 15.0, 3.0]
     assert appliquer_memoire([entrees[0]], DATE_REF) is None
 
 
-def test_la_memoire_ne_remonte_jamais_un_score():
-    # Nitrates à 30 mg/L aujourd'hui (note de précaution ~77) et un dépassement isolé ancien :
-    # la pénalité mémoire, plus faible, ne change rien.
-    mesures = [_m(55.0, "2025-01-10")] + [_m(30.0, (DATE_REF - timedelta(days=j)).isoformat())
-                                           for j in (20, 60, 100, 140, 180)]
-    avec = calculer_fiche_commune("99999", {"1340": mesures}, [], DATE_REF)
-    sans = calculer_fiche_commune("99999", {"1340": mesures[1:]}, [], DATE_REF)
-    assert avec["historique"][0]["penalite_score"] < 1
-    assert avec["scores"]["boisson"]["score"] == sans["scores"]["boisson"]["score"]
+def test_la_memoire_se_retranche_de_la_note_de_securite_meme_sous_une_vigilance():
+    # Nitrates à 30 mg/L aujourd'hui (vigilance, note de précaution ~77) et des dépassements
+    # il y a un an : la pénalité s'ajoute à la vigilance au lieu de disparaître derrière elle.
+    recentes = [_m(30.0, (DATE_REF - timedelta(days=j)).isoformat()) for j in (20, 60, 100, 140, 180)]
+    anciennes = [_m(55.0, (DATE_REF - timedelta(days=j)).isoformat()) for j in (380, 400, 420, 440, 460)]
+    avec = calculer_fiche_commune("99999", {"1340": anciennes + recentes}, [], DATE_REF)
+    sans = calculer_fiche_commune("99999", {"1340": recentes}, [], DATE_REF)
+    assert avec["scores"]["boisson"]["veto_sanitaire"] is False
+    penalite = avec["historique"][0]["penalite_score"]
+    assert penalite == 14.4  # 30 × 1 × (1 − 380/730)
+    ecart = (sans["scores"]["boisson"]["sous_scores"]["securite_sanitaire"]
+             - avec["scores"]["boisson"]["sous_scores"]["securite_sanitaire"])
+    assert 13 <= ecart <= 15
+    assert avec["scores"]["boisson"]["points_memoire"] >= 7
+
+
+def test_la_memoire_ne_double_pas_la_regle_bacteriologie_incident_resolu():
+    from pipeline.historique import appliquer_memoire
+    bact = {"statut": "passe", "code_sandre": None, "nb_depassements": 1, "nb_mesures": 2,
+            "jours_depuis_dernier_depassement": 10, "dernier_depassement": "2026-11-23"}
+    assert appliquer_memoire([dict(bact)], DATE_REF, bacterio_deja_penalisee=True) is None
+    assert appliquer_memoire([dict(bact)], DATE_REF) is not None

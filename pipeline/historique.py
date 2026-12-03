@@ -18,15 +18,15 @@ from datetime import date
 FENETRE_HISTORIQUE_JOURS = 730
 
 # Pénalité « mémoire » sur le score de sécurité pour un dépassement passé.
-#   pénalité = 40 × persistance × (1 − ancienneté / 730 jours)
-# - 40 points au plus : juste après un dépassement persistant, la sécurité est
-#   ramenée à 60, la note d'une eau conforme mais pile à la limite réglementaire
-#   (plancher de la vigilance) ;
+#   pénalité = 30 × persistance × (1 − ancienneté / 730 jours)
+# - retranchée de la note de sécurité (un simple plafond disparaissait derrière
+#   la note de précaution : 844 communes touchées, 2,5 points en moyenne) ;
+# - 30 points au plus, soit 16,5 points sur la note Boisson ;
 # - persistance = min(1, 2 × part des mesures en dépassement sur 24 mois) :
 #   pleine dès qu'une mesure sur deux a dépassé, faible pour un dépassement
-#   isolé (1 mesure sur 20 -> 4 points au plus) ;
+#   isolé (1 mesure sur 20 -> 3 points au plus) ;
 # - décroissance linéaire avec l'ancienneté du DERNIER dépassement, nulle à 730 jours.
-PENALITE_MEMOIRE_MAX = 40.0
+PENALITE_MEMOIRE_MAX = 30.0
 
 
 def penalite_memoire(nb_depassements: int, nb_mesures: int, jours_depuis_dernier: int) -> float:
@@ -37,15 +37,16 @@ def penalite_memoire(nb_depassements: int, nb_mesures: int, jours_depuis_dernier
     return PENALITE_MEMOIRE_MAX * persistance * recence
 
 
-def appliquer_memoire(entrees: list, date_reference: date) -> float | None:
+def appliquer_memoire(entrees: list, date_reference: date, bacterio_deja_penalisee: bool = False) -> float | None:
     """Renseigne `penalite_score` et `fin_penalite` sur chaque entrée revenue
     sous le seuil, et retourne la note de sécurité « mémoire » (100 − la plus
     forte pénalité), ou None s'il n'y a rien à retenir. Une entrée encore en
-    alerte n'est pas pénalisée ici : le veto s'en charge déjà."""
+    alerte n'est pas pénalisée ici : le veto s'en charge déjà. Idem pour la
+    bactériologie quand la règle « incident résolu » (note 50) s'applique déjà."""
     from datetime import timedelta
     penalites = []
     for e in entrees:
-        if e["statut"] != "passe":
+        if e["statut"] != "passe" or (bacterio_deja_penalisee and e["code_sandre"] is None):
             e["penalite_score"] = 0
             continue
         p = penalite_memoire(e["nb_depassements"], e["nb_mesures"], e["jours_depuis_dernier_depassement"])

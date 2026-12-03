@@ -465,19 +465,22 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         codes_en_alerte={m["code_sandre"] for m in diagnostic_sanitaire["motifs"]},
         bact_en_alerte=bact_actif,
     )
-    note_memoire = appliquer_memoire(historique, date_reference)
+    note_memoire = appliquer_memoire(
+        historique, date_reference, bacterio_deja_penalisee=p_bact is not None and p_bact < 100)
     score_sans_memoire = _score_pondere_avec_veto(
         [(s_securite, 0.55), (s_mineraux, 0.25), (s_gout, 0.20)],
         veto_actif=veto, veto_composante=s_securite,
     )
     if note_memoire is not None and s_securite is not None:
-        s_securite = min(s_securite, note_memoire)
+        # Retranchée (et non « min ») : sinon elle disparaît derrière la note de
+        # précaution, déjà plus basse dans la plupart des communes concernées.
+        s_securite = max(0.0, s_securite - (100.0 - note_memoire))
     score_boisson_val = _score_pondere_avec_veto(
         [(s_securite, 0.55), (s_mineraux, 0.25), (s_gout, 0.20)],
         veto_actif=veto, veto_composante=s_securite,
     )
-    # Points réellement perdus sur la note Boisson du fait de la mémoire (0 si
-    # une autre composante de sécurité était déjà plus basse).
+    # Points réellement perdus sur la note Boisson du fait de la mémoire (arrondis
+    # et pondération compris).
     points_memoire = (score_sans_memoire - score_boisson_val
                       if score_boisson_val is not None and score_sans_memoire is not None else 0)
 
