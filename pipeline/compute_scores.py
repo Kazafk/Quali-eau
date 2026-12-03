@@ -466,7 +466,8 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
         bact_en_alerte=bact_actif,
     )
     note_memoire = appliquer_memoire(
-        historique, date_reference, bacterio_deja_penalisee=p_bact is not None and p_bact < 100)
+        historique, date_reference, bacterio_deja_penalisee=p_bact is not None and p_bact < 100,
+        alerte_en_cours=veto)
     score_sans_memoire = _score_pondere_avec_veto(
         [(s_securite, 0.55), (s_mineraux, 0.25), (s_gout, 0.20)],
         veto_actif=veto, veto_composante=s_securite,

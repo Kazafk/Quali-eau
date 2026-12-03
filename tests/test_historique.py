@@ -167,3 +167,11 @@ def test_la_memoire_ne_double_pas_la_regle_bacteriologie_incident_resolu():
             "jours_depuis_dernier_depassement": 10, "dernier_depassement": "2026-11-23"}
     assert appliquer_memoire([dict(bact)], DATE_REF, bacterio_deja_penalisee=True) is None
     assert appliquer_memoire([dict(bact)], DATE_REF) is not None
+
+
+def test_la_memoire_ne_s_ajoute_pas_a_une_alerte_en_cours():
+    from pipeline.historique import appliquer_memoire
+    passe = {"statut": "passe", "code_sandre": "1340", "nb_depassements": 5, "nb_mesures": 10,
+             "jours_depuis_dernier_depassement": 100, "dernier_depassement": "2026-08-25"}
+    assert appliquer_memoire([passe], DATE_REF, alerte_en_cours=True) is None
+    assert passe["penalite_score"] == 0

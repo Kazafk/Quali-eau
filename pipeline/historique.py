@@ -37,16 +37,19 @@ def penalite_memoire(nb_depassements: int, nb_mesures: int, jours_depuis_dernier
     return PENALITE_MEMOIRE_MAX * persistance * recence
 
 
-def appliquer_memoire(entrees: list, date_reference: date, bacterio_deja_penalisee: bool = False) -> float | None:
+def appliquer_memoire(entrees: list, date_reference: date, bacterio_deja_penalisee: bool = False,
+                      alerte_en_cours: bool = False) -> float | None:
     """Renseigne `penalite_score` et `fin_penalite` sur chaque entrée revenue
     sous le seuil, et retourne la note de sécurité « mémoire » (100 − la plus
     forte pénalité), ou None s'il n'y a rien à retenir. Une entrée encore en
     alerte n'est pas pénalisée ici : le veto s'en charge déjà. Idem pour la
-    bactériologie quand la règle « incident résolu » (note 50) s'applique déjà."""
+    bactériologie quand la règle « incident résolu » (note 50) s'applique déjà,
+    et pour toute la fiche quand une alerte sanitaire est en cours (elle domine)."""
     from datetime import timedelta
     penalites = []
     for e in entrees:
-        if e["statut"] != "passe" or (bacterio_deja_penalisee and e["code_sandre"] is None):
+        if (alerte_en_cours or e["statut"] != "passe"
+                or (bacterio_deja_penalisee and e["code_sandre"] is None)):
             e["penalite_score"] = 0
             continue
         p = penalite_memoire(e["nb_depassements"], e["nb_mesures"], e["jours_depuis_dernier_depassement"])
