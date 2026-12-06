@@ -61,4 +61,4 @@ Paris 77 / 68 · Lyon 95 / 91 · Marseille 98 / 82 · Toulouse 85 / 73 · Nantes
 
 - La baisse de la classe A à l'étape #5 vient probablement de ce qu'une commune hérite désormais des analyses faites ailleurs sur son réseau, notamment les pesticides. Explication plausible, non démontrée commune par commune.
 - La vigilance (#6) fait glisser environ 14 % des communes de A vers B sans toucher aux classes basses ni aux alertes.
-- Le libellé du code 1108 n'a pas été vérifié sur les données : la fiche l'affiche « Pesticide (code SANDRE 1108) ».
+- Le libellé du code 1108 a été lu depuis dans les fichiers DIS (« Atrazine déséthyl ») ; à la date de ces mesures, la fiche l'affichait « Pesticide (code SANDRE 1108) ».

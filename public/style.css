@@ -182,3 +182,9 @@ main { position: relative; flex: 1; display: flex; }
 .mesures-table td:last-child { color: #666; font-size: 0.76rem; }
 tr.mesure-seuil td { background: #fde7ef; }
 tr.mesure-repere td { background: #fff8dc; }
+.mesures h4 { margin: 14px 0 4px; font-size: 0.9rem; }
+.composition { background: #f3f7fa; border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.composition h4 { margin-top: 0; }
+.composition-type { margin: 2px 0 6px; font-size: 0.88rem; }
+.composition-table td:nth-child(2) { text-align: right; white-space: nowrap; font-weight: 600; }
+.composition-table td:last-child { text-align: right; }

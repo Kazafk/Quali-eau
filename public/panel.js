@@ -207,7 +207,7 @@ function rendreFiche(nom, codeInsee, fiche, codeReseau) {
     ${jaugeHtml('🧴 Cosmétique & Lavage', donnees.scores.cosmetique.score, donnees.scores.cosmetique.sous_scores, false)}
     ${recommandationsHtml(donnees.recommandations)}
     <details class="mesures" id="detail-mesures" data-reseau="${echapperHtml(selection)}">
-      <summary>📋 Toutes les mesures (24 mois)</summary>
+      <summary>📋 Composition et toutes les mesures (24 mois)</summary>
       <div id="detail-mesures-contenu"><p class="panel-chargement">Chargement…</p></div>
     </details>`;
   contenu.innerHTML = `${entete}${selecteurReseauxHtml(fiche, selection)}${corps}`;

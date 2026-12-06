@@ -508,7 +508,7 @@ def test_diagnostic_plusieurs_motifs_et_message_lisible():
 def test_diagnostic_molecule_au_code_non_verifie_affichee_par_son_code():
     d = construire_diagnostic_sanitaire(pesticide_molecule_code="1107",
                                         **{**_SANS_DEPASSEMENT, "pesticide_molecule_max": 0.3})
-    assert d["motifs"][0]["parametre"] == "Pesticide (code SANDRE 1107)"
+    assert d["motifs"][0]["parametre"] == "Atrazine"
 
 
 def test_fiche_expose_le_motif_du_veto_et_reste_coherente():

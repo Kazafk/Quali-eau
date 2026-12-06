@@ -180,6 +180,16 @@ def _score_pondere_avec_veto(composantes: list, veto_actif: bool, veto_composant
 # Libellés des molécules dont le code SANDRE a été vérifié sur Hub'eau ; les
 # autres sont affichées par leur code plutôt que sous un nom non vérifié.
 NOMS_PESTICIDES = {
+    # Libellés lus dans DIS_RESULT_2026 (colonne libminparametre).
+    "1107": "Atrazine",
+    "1108": "Atrazine déséthyl",
+    "1113": "Bentazone",
+    "1129": "Carbendazime",
+    "1177": "Diuron",
+    "1208": "Isoproturon",
+    "1506": "Glyphosate",
+    "1877": "Imidaclopride",
+    "1907": "AMPA",
     "1473": "Chlorothalonil",
     "6894": "Métazachlore OXA",
     "6895": "Métazachlore ESA",
@@ -598,7 +608,7 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
 
 from pipeline.precaution import evaluer_vigilance, referentiel_public
 from pipeline.historique import appliquer_memoire, construire_historique
-from pipeline.detail_mesures import catalogue_parametres, ecrire_detail_mesures
+from pipeline.detail_mesures import CODES_COMPOSITION, catalogue_parametres, ecrire_detail_mesures
 from pipeline.vue_nationale import ecrire_vue_nationale, evaluer_exposition
 from pipeline.dis_parser import (
     ReseauRef, load_udi_reseaux, charger_prelevements_multi, iter_mesures_avec_prelevement_multi,
@@ -687,14 +697,22 @@ def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: s
     reseaux_par_commune = load_udi_reseaux(udi_path)
 
     mesures_par_reseau: dict = {}
+    mesures_composition_par_reseau: dict = {}
     for info, code_parametre, mesure in iter_mesures_avec_prelevement_multi(result_paths, prelevements):
         code_parametre = ALIAS_CODES_PARAMETRE.get(code_parametre, code_parametre)
-        if code_parametre not in CODES_CONSOMMES:
+        # Les paramètres de composition (calcium, magnésium, TAC...) ne servent
+        # qu'au détail des mesures : rangés à part pour ne peser ni sur la
+        # fenêtre de calcul ni sur le statut « exploitable » d'un réseau.
+        if code_parametre in CODES_COMPOSITION:
+            cible = mesures_composition_par_reseau if detail_mesures is not None else None
+        elif code_parametre in CODES_CONSOMMES:
+            cible = mesures_par_reseau
+        else:
             continue
-        if not 0 <= (date_reference - mesure.date_prelevement).days <= FENETRE_MAX_JOURS:
+        if cible is None or not 0 <= (date_reference - mesure.date_prelevement).days <= FENETRE_MAX_JOURS:
             continue
         for code_reseau in info.codes_reseaux:
-            mesures_par_reseau.setdefault(code_reseau, {}).setdefault(code_parametre, []).append(mesure)
+            cible.setdefault(code_reseau, {}).setdefault(code_parametre, []).append(mesure)
 
     historique_bacterio_par_reseau: dict = {}
     nb_prelevements_par_reseau: dict = {}
@@ -728,7 +746,8 @@ def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: s
                 alerte["nom_reseau"] = noms_reseaux.get(code_reseau)
             fiches_reseaux[code_reseau] = fiche
             if detail_mesures is not None and fiche["statut_donnees"] == "complet":
-                detail_mesures[code_reseau] = (mesures_par_reseau.get(code_reseau, {}),
+                detail_mesures[code_reseau] = ({**mesures_composition_par_reseau.get(code_reseau, {}),
+                                                **mesures_par_reseau.get(code_reseau, {})},
                                                historique_bacterio_par_reseau.get(code_reseau, []))
         return fiches_reseaux[code_reseau]
 

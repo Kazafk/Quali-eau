@@ -37,6 +37,7 @@ Les choix de conception d'origine (scoring dual, site statique, carte nationale,
 | 23 | Un dépassement passé retire des points de sécurité, de façon dégressive sur 24 mois | Demande : sensibiliser aux pollutions récentes et pas seulement à l'instant présent | [#13](https://github.com/Kazafk/Quali-eau/pull/13) |
 | 24 | Carte nationale par polluant, à six niveaux dérivés des fiches | Demande : voir quelles communes sont exposées à un polluant donné (PFAS, etc.) | [#14](https://github.com/Kazafk/Quali-eau/pull/14) |
 | 25 | Détail des mesures par réseau, en fichiers chargés à la demande | Demande : voir pour chaque ville le détail des mesures connues | [#17](https://github.com/Kazafk/Quali-eau/pull/17) |
+| 26 | Composition de l'eau (calcium, magnésium, TAC, etc.) dans le détail, sans effet sur les scores ; libellés de neuf pesticides lus dans les fichiers DIS | Demande : ajouter type, dureté, composition | [#19](https://github.com/Kazafk/Quali-eau/pull/19) |
 
 ## Décisions prises par défaut, à confirmer
 

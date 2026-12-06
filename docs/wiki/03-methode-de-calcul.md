@@ -94,14 +94,17 @@ Module `pipeline/vue_nationale.py`. Chaque fiche porte `exposition` : pour chaqu
 - Site : menu « Par polluant », légende avec décompte, liste des 100 communes les plus exposées ; lien direct `?polluant=pfas`.
 - Limites : réseau principal seulement ; liste triée par teneur et non par population.
 
-## 5 ter. Détail des mesures
+## 5 ter. Composition et détail des mesures
 
-Module `pipeline/detail_mesures.py`. Un fichier par réseau scoré, `data/mesures/{code_reseau}.json`, chargé quand le lecteur ouvre « Toutes les mesures (24 mois) » au bas de la fiche.
+Module `pipeline/detail_mesures.py`. Un fichier par réseau scoré, `data/mesures/{code_reseau}.json`, chargé quand le lecteur ouvre « Composition et toutes les mesures (24 mois) » au bas de la fiche.
 
-- Contenu : pour chaque paramètre exploité par le site (les codes de `CODES_CONSOMMES`), toutes les mesures des 24 derniers mois, `[date, valeur, sous_LQ]`, de la plus récente à la plus ancienne ; plus les conclusions bactériologiques de chaque prélèvement.
-- Chaque paramètre porte son seuil d'alerte (celui qui déclenche l'alerte du site) et son repère de précaution : la fiche signale chaque mesure qui les dépasse.
-- Ce sont les mesures brutes : la moyenne pondérée qui sert au score n'y est pas recalculée.
-- Limite : les paramètres que le site n'exploite pas ne sont pas listés.
+- **Paramètres des scores** (`CODES_CONSOMMES`) : toutes les mesures des 24 derniers mois.
+- **Paramètres de composition** (`CODES_COMPOSITION`, sans effet sur les scores) : alcalinité TAC `1347`, calcium `1374`, magnésium `1372`, sodium `1375`, potassium `1367`, hydrogénocarbonates `1327`, fluorures `7073`, conductivité à 25 °C `1303`, ammonium `1335`, aluminium `1370`, carbone organique total `1841`. Codes, unités, limite (fluorures 1,5 mg/L) et références de qualité lus dans `DIS_RESULT_2026`.
+- Trois groupes à l'affichage : composition de l'eau, polluants et substances indésirables, traitement et aspect.
+- **Composition moyenne sur 12 mois** (calculée dans le navigateur) : moyenne simple des mesures des 12 mois précédant la mesure la plus récente du réseau ; une mesure non détectée compte pour 0. Type d'eau d'après la dureté moyenne : très douce < 8 °f, douce 8–15, moyennement dure 15–25, dure 25–35, très dure > 35 (paliers du score « Dureté & calcaire »).
+- Chaque paramètre porte son seuil d'alerte (celui qui déclenche l'alerte du site) et son repère de précaution : la fiche signale chaque mesure qui les dépasse. Une référence de qualité est affichée sans signalement.
+- Format compact : dates en jours depuis `base`, mesure `[jours, valeur]` suivie de `1` si elle est sous la limite de quantification.
+- Limites : la moyenne de composition n'est pas la moyenne pondérée des scores ; l'équilibre calcocarbonique (qualitatif), la température et les analyses non listées ne sont pas repris.
 
 ## 6. Score Cosmétique & Lavage
 
