@@ -598,6 +598,7 @@ def calculer_fiche_commune(code_insee: str, mesures_par_parametre: dict,
 
 from pipeline.precaution import evaluer_vigilance, referentiel_public
 from pipeline.historique import appliquer_memoire, construire_historique
+from pipeline.detail_mesures import catalogue_parametres, ecrire_detail_mesures
 from pipeline.vue_nationale import ecrire_vue_nationale, evaluer_exposition
 from pipeline.dis_parser import (
     ReseauRef, load_udi_reseaux, charger_prelevements_multi, iter_mesures_avec_prelevement_multi,
@@ -660,7 +661,8 @@ def assembler_fiche_commune(code_insee: str, reseaux: list, fiches_reseaux: dict
     return fiche
 
 
-def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: str, date_reference: date) -> dict:
+def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: str, date_reference: date,
+                      detail_mesures: dict | None = None) -> dict:
     """Charge PLV+RESULT (fusionnés sur plusieurs années, §2.1) + UDI
     (référentiel réseau, une seule année — la plus récente) et construit
     la fiche de CHAQUE commune connue, y compris celles sans aucune mesure
@@ -676,7 +678,11 @@ def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: s
     prélèvements effectués sur son territoire.
 
     Note : un réseau n'a des données "exploitables" que s'il a au moins une
-    mesure sur un paramètre de CODES_CONSOMMES (cohérent avec §3)."""
+    mesure sur un paramètre de CODES_CONSOMMES (cohérent avec §3).
+
+    Si `detail_mesures` (dict) est fourni, il reçoit pour chaque réseau scoré
+    ses mesures brutes et ses conclusions bactériologiques, pour l'export du
+    détail des mesures (pipeline/detail_mesures.py)."""
     prelevements = charger_prelevements_multi(plv_paths)
     reseaux_par_commune = load_udi_reseaux(udi_path)
 
@@ -721,6 +727,9 @@ def construire_fiches(plv_paths: list[str], result_paths: list[str], udi_path: s
                 alerte["code_reseau"] = code_reseau
                 alerte["nom_reseau"] = noms_reseaux.get(code_reseau)
             fiches_reseaux[code_reseau] = fiche
+            if detail_mesures is not None and fiche["statut_donnees"] == "complet":
+                detail_mesures[code_reseau] = (mesures_par_reseau.get(code_reseau, {}),
+                                               historique_bacterio_par_reseau.get(code_reseau, []))
         return fiches_reseaux[code_reseau]
 
     codes_connus = set(reseaux_par_commune) | set(reseaux_preleves_par_commune)
@@ -783,7 +792,15 @@ def main(raw_dir: str, output_dir: str, date_reference: date | None = None) -> N
     result_paths = _trouver_fichiers(raw_dir, "DIS_RESULT*.txt")
     udi_path = _trouver_fichiers(raw_dir, "DIS_COM_UDI*.txt")[-1]  # référentiel réseau : année la plus récente uniquement
 
-    fiches = construire_fiches(plv_paths, result_paths, udi_path, date_reference)
+    detail_mesures: dict = {}
+    fiches = construire_fiches(plv_paths, result_paths, udi_path, date_reference, detail_mesures=detail_mesures)
+    ecrire_detail_mesures(
+        detail_mesures,
+        catalogue_parametres(NOMS_PESTICIDES, PESTICIDE_CODES, METABOLITES_NON_PERTINENTS, LIMITE_QUALITE_PESTICIDE,
+                             seuils_alerte={code: seuil for code, _, _, seuil in parametres_historique()}),
+        output_dir, FENETRE_MAX_JOURS, date_reference,
+    )
+    del detail_mesures
 
     communes_dir = os.path.join(output_dir, "communes")
     os.makedirs(communes_dir, exist_ok=True)

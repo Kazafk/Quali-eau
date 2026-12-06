@@ -163,3 +163,22 @@ main { position: relative; flex: 1; display: flex; }
 .classement-nom { flex: 1; min-width: 0; }
 .classement-nom small { color: #777; }
 .classement-valeur { color: #444; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Détail des mesures d'un réseau */
+.mesures { margin-top: 16px; border-top: 1px solid #e3e3e3; padding-top: 10px; }
+.mesures > summary { cursor: pointer; font-weight: 600; }
+.mesures-parametre { border-bottom: 1px solid #eee; padding: 6px 0; }
+.mesures-parametre summary { cursor: pointer; display: grid; grid-template-columns: 14px 1fr; column-gap: 6px; align-items: baseline; font-size: 0.88rem; }
+.mesures-nom { font-weight: 600; }
+.mesures-resume { grid-column: 2; color: #555; font-size: 0.8rem; }
+.mesures-pastille { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.mesures-pastille-ok { background: #a8d5ba; }
+.mesures-pastille-repere { background: #f4d35e; }
+.mesures-pastille-seuil { background: #c2185b; }
+.mesures-seuils { color: #666; font-size: 0.78rem; margin: 6px 0; }
+.mesures-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.mesures-table th { text-align: left; color: #777; font-weight: 500; padding: 2px 4px; }
+.mesures-table td { padding: 3px 4px; border-top: 1px solid #f1f1f1; }
+.mesures-table td:last-child { color: #666; font-size: 0.76rem; }
+tr.mesure-seuil td { background: #fde7ef; }
+tr.mesure-repere td { background: #fff8dc; }
