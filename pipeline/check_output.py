@@ -154,6 +154,20 @@ def resume(output_dir: str) -> str:
         for theme in polluants["themes"]:
             c = theme["nb_communes"]
             lignes.append(f"  {theme['id']:<16} " + " / ".join(str(c[k]) for k in "543210"))
+    chemin_mesures = os.path.join(output_dir, "mesures", "index.json")
+    if os.path.exists(chemin_mesures):
+        with open(chemin_mesures, encoding="utf-8") as f:
+            bilan = json.load(f)
+        tailles = sorted(
+            os.path.getsize(os.path.join(output_dir, "mesures", nom))
+            for nom in os.listdir(os.path.join(output_dir, "mesures")) if nom != "index.json")
+        lignes.append(
+            f"Détail des mesures : {bilan['nb_reseaux']} réseaux, {bilan['nb_mesures']} mesures, "
+            f"{bilan['octets'] / 1e6:.0f} Mo au total ; fichier médian {tailles[len(tailles) // 2] / 1e3:.1f} ko, "
+            f"plus gros {tailles[-1] / 1e3:.0f} ko" if tailles else "Détail des mesures : aucun fichier")
+    taille_site = sum(os.path.getsize(os.path.join(racine, nom))
+                      for racine, _, noms in os.walk(output_dir) for nom in noms)
+    lignes.append(f"Taille de public/data : {taille_site / 1e6:.0f} Mo (limite GitHub Pages : 1 000 Mo pour le site)")
     lignes.append("Recommandations : " + ", ".join(f"{k} {100 * v / n:.1f}%" for k, v in recos.most_common()))
     for code, nom in COMMUNES_TEMOINS.items():
         if code in temoins:

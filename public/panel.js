@@ -1,4 +1,5 @@
 import { classeFromScore } from './scoring.js';
+import { mesuresHtml } from './mesures.js';
 
 const LABELS_SOUS_SCORES = {
   securite_sanitaire: 'Sécurité sanitaire',
@@ -204,11 +205,37 @@ function rendreFiche(nom, codeInsee, fiche, codeReseau) {
     ${vigilanceHtml(donnees.vigilance)}
     ${historiqueHtml(donnees.historique)}
     ${jaugeHtml('🧴 Cosmétique & Lavage', donnees.scores.cosmetique.score, donnees.scores.cosmetique.sous_scores, false)}
-    ${recommandationsHtml(donnees.recommandations)}`;
+    ${recommandationsHtml(donnees.recommandations)}
+    <details class="mesures" id="detail-mesures" data-reseau="${echapperHtml(selection)}">
+      <summary>📋 Toutes les mesures (24 mois)</summary>
+      <div id="detail-mesures-contenu"><p class="panel-chargement">Chargement…</p></div>
+    </details>`;
   contenu.innerHTML = `${entete}${selecteurReseauxHtml(fiche, selection)}${corps}`;
+  const detail = document.getElementById('detail-mesures');
+  if (detail) {
+    detail.addEventListener('toggle', () => { if (detail.open) chargerMesures(detail.dataset.reseau); }, { once: true });
+  }
   const select = document.getElementById('select-reseau');
   if (select) {
     select.addEventListener('change', () => rendreFiche(nom, codeInsee, fiche, select.value));
+  }
+}
+
+async function chargerMesures(codeReseau) {
+  const cible = document.getElementById('detail-mesures-contenu');
+  try {
+    const reponse = await fetch(`./data/mesures/${encodeURIComponent(codeReseau)}.json`);
+    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
+    const detail = await reponse.json();
+    // La fiche a pu changer (autre commune, autre réseau) pendant le chargement.
+    const encore = document.getElementById('detail-mesures');
+    if (!encore || encore.dataset.reseau !== codeReseau) return;
+    cible.innerHTML = mesuresHtml(detail);
+  } catch (erreur) {
+    console.error(erreur);
+    if (cible.isConnected) {
+      cible.innerHTML = '<p class="panel-erreur">Impossible de charger le détail des mesures. Réessayez plus tard.</p>';
+    }
   }
 }
 

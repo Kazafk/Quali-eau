@@ -94,6 +94,15 @@ Module `pipeline/vue_nationale.py`. Chaque fiche porte `exposition` : pour chaqu
 - Site : menu « Par polluant », légende avec décompte, liste des 100 communes les plus exposées ; lien direct `?polluant=pfas`.
 - Limites : réseau principal seulement ; liste triée par teneur et non par population.
 
+## 5 ter. Détail des mesures
+
+Module `pipeline/detail_mesures.py`. Un fichier par réseau scoré, `data/mesures/{code_reseau}.json`, chargé quand le lecteur ouvre « Toutes les mesures (24 mois) » au bas de la fiche.
+
+- Contenu : pour chaque paramètre exploité par le site (les codes de `CODES_CONSOMMES`), toutes les mesures des 24 derniers mois, `[date, valeur, sous_LQ]`, de la plus récente à la plus ancienne ; plus les conclusions bactériologiques de chaque prélèvement.
+- Chaque paramètre porte son seuil d'alerte (celui qui déclenche l'alerte du site) et son repère de précaution : la fiche signale chaque mesure qui les dépasse.
+- Ce sont les mesures brutes : la moyenne pondérée qui sert au score n'y est pas recalculée.
+- Limite : les paramètres que le site n'exploite pas ne sont pas listés.
+
 ## 6. Score Cosmétique & Lavage
 
 `0,45 × dureté + 0,25 × chlore total + 0,15 × pH + 0,15 × dépôts métalliques` (le plus bas de cuivre, fer, manganèse). La dureté vaut 100 entre 8 et 15 °f, puis baisse.

@@ -29,7 +29,7 @@ data.gouv.fr (ZIP annuels DIS)
 fichiers DIS_PLV / DIS_RESULT / DIS_COM_UDI
         │  pipeline/compute_scores.py   (un score par réseau, puis par commune)
         ▼
-public/data/  (index.json, carte_scores.json, referentiel_polluants.json, communes/{code}.json, polluants/index.json, polluants/{id}.json)
+public/data/  (index.json, carte_scores.json, referentiel_polluants.json, communes/{code}.json, polluants/index.json, polluants/{id}.json, mesures/{code_reseau}.json)
         │  pipeline/check_output.py     (garde-fou + synthèse)
         ▼
 GitHub Pages  (index.html, map.js, panel.js, methodologie.html)
@@ -46,6 +46,7 @@ GitHub Pages  (index.html, map.js, panel.js, methodologie.html)
 |---|---|
 | `pipeline/download_data.py` | Télécharge les ZIP annuels utiles à la fenêtre de calcul |
 | `pipeline/vue_nationale.py` | Niveau d'exposition par polluant et fichiers `data/polluants/` de la carte nationale |
+| `pipeline/detail_mesures.py` | Détail des mesures par réseau (`data/mesures/{code_reseau}.json`), chargé à la demande par la fiche |
 | `pipeline/dis_parser.py` | Lit prélèvements, résultats et référentiel commune ↔ réseau |
 | `pipeline/aggregation.py` | Moyenne pondérée dans le temps, valeurs sous la limite de quantification |
 | `pipeline/scoring.py` | Barèmes des sous-scores et condition de veto |
