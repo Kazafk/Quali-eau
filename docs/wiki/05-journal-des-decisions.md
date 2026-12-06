@@ -6,7 +6,7 @@ Une ligne par choix de méthode ou d'architecture : ce qui a été décidé, pou
 
 ## Avant décembre 2026
 
-Les choix de conception d'origine (scoring dual, site statique, carte nationale, fiche communale, recherche, page méthodologie) sont décrits dans `SPECIFICATION.md` et dans les documents listés en [page 9](09-specifications-et-plans.md).
+Les choix de conception d'origine (scoring dual, site statique, carte nationale, fiche communale, recherche, page méthodologie) sont décrits dans la spécification d'origine (archivée : `docs/archive/SPECIFICATION-v1.5.0.md`) et dans les documents listés en [page 9](09-specifications-et-plans.md).
 
 ## 1er et 2 décembre 2026
 

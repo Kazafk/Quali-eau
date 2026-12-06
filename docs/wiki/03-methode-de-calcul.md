@@ -2,7 +2,7 @@
 
 [← Accueil](README.md)
 
-Version en vigueur au 2 décembre 2026. La version grand public est la [page méthodologie du site](https://kazafk.github.io/Quali-eau/methodologie.html). `SPECIFICATION.md` décrit la conception d'origine et n'est plus alignée sur plusieurs points ; cette page fait foi avec le code.
+Version en vigueur au 2 décembre 2026. La version grand public est la [page méthodologie du site](https://kazafk.github.io/Quali-eau/methodologie.html). La spécification d'origine est archivée (`docs/archive/SPECIFICATION-v1.5.0.md`) ; cette page fait foi avec le code.
 
 ## 1. Du prélèvement à la valeur
 

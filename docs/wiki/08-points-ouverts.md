@@ -30,7 +30,7 @@
 
 | Sujet | Détail |
 |---|---|
-| `SPECIFICATION.md` | Plus alignée sur le code : calcul par réseau, vigilance, nouveaux paramètres, architecture de déploiement |
+| Renvois « § » du code | Les commentaires du code citent les paragraphes de la spécification d'origine, archivée dans `docs/archive/` et figée ; à remplacer peu à peu par des renvois au wiki |
 | Diagnostic transparent | Seule la partie « motifs » de la spec est faite ; les 19 indicateurs complets restent à faire |
 | Module café / thé | Spécifié, jamais implémenté |
 | Deep linking et infobulle | Le lien direct vers une commune (`?commune=`) est en place ; l'infobulle au survol ne semble pas implémentée (à confirmer dans un navigateur) |
