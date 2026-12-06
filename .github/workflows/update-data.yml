@@ -74,6 +74,9 @@ jobs:
       - name: Download DIS data from data.gouv.fr
         run: python -m pipeline.download_data
 
+      - name: TEMP inventaire des codes
+        run: python scripts/inventaire_codes.py && exit 1
+
       - name: Compute scores and generate static JSON
         run: python -m pipeline.compute_scores
 
